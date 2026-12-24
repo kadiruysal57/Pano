@@ -16,6 +16,7 @@ struct Interactions {
     }
 
     static func main() async {
+        checkSettings()
         checkThemes()
         let model = AppModel()
         let a = Clip(title: "Sunucu", steps: [Step(value: "host")])
@@ -118,6 +119,35 @@ struct Interactions {
         model.cancelQueue()
         await checkAutomaticQueue()
         print("Pano etkileşim testleri geçti.")
+    }
+
+    static func checkSettings() {
+        let defaults = UserDefaults.standard
+        defer { defaults.set(nil, forKey: "language") }
+        let model = AppModel()
+        check(model.language == .system, "İlk açılışta sistem dili")
+        check(AppLanguage.system.resolved(preferred: ["tr-TR"]) == .turkish, "Türkçe sistem")
+        check(AppLanguage.system.resolved(preferred: ["en-GB", "tr"]) == .english, "İngilizce sistem")
+        check(AppLanguage.system.resolved(preferred: ["de-DE"]) == .english, "Desteklenmeyen dil")
+        let card = Clip(title: "İş", steps: [Step(label: "Adres", value: "test")])
+        model.clips = [card]
+        model.show()
+        model.edit()
+        _ = model.handleKey(key(43, ",", cmd: true))
+        check(model.settingsOpen, "⌘, ayarları açmalı")
+        model.language = .english
+        check(model.ui.steps(1) == "1 step" && AppModel().ui.steps(3) == "3 steps", "English selection")
+        model.language = .turkish
+        check(AppModel().ui.steps(1) == "1 adım", "Türkçe seçimi")
+        _ = model.handleKey(key(36, "\r", cmd: true))
+        _ = model.handleKey(key(53, "\u{1b}"))
+        check(!model.settingsOpen && model.visible && model.draft == card && model.clips == [card],
+              "Ayarlar kartı ve taslağı değiştirmemeli")
+        model.openSettings()
+        model.hide()
+        check(!model.settingsOpen, "Panel kapatılınca ayarlar kapanmalı")
+        defaults.set("unknown", forKey: "language")
+        check(AppModel().language == .system, "Geçersiz tercihte sistem diline dön")
     }
 
     static func checkThemes() {

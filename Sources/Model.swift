@@ -7,11 +7,11 @@ enum Theme: String, CaseIterable {
 
     var defaultTransparency: Double { self == .jarvis ? 45 : 17 }
 
-    var name: String {
+    func name(_ ui: AppLanguage) -> String {
         switch self {
         case .jarvis: return "Jarvis"
         case .minimal: return "Minimal"
-        case .amber: return "Kehribar"
+        case .amber: return ui("Kehribar", "Amber")
         }
     }
 }
@@ -62,6 +62,16 @@ final class AppModel: ObservableObject {
     private var advanceTask: Task<Void, Never>?
     private var expiryTask: Task<Void, Never>?
     private var hudTask: Task<Void, Never>?
+
+    @Published var settingsOpen = false
+    @Published var language = AppLanguage(rawValue: UserDefaults.standard.object(forKey: "language") as? String ?? "") ?? .system {
+        didSet {
+            UserDefaults.standard.set(language.rawValue, forKey: "language")
+            if let queue { showStep(queue) }
+        }
+    }
+
+    var ui: AppLanguage { language.resolved() }
 
     @Published var theme = Theme(rawValue: UserDefaults.standard.object(forKey: "theme") as? String ?? "") ?? .jarvis {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
@@ -115,32 +125,41 @@ final class AppModel: ObservableObject {
     // MARK: Yükleme ve kayıt
 
     func load() {
-        switch Vault.load() {
+        switch Vault.load(ui) {
         case .ok(let saved):
             clips = saved
         case .empty:
-            clips = [Clip(title: "Örnek sunucu", steps: [
+            clips = [Clip(title: ui("Örnek sunucu", "Example server"), steps: [
                 Step(label: "Host", value: "192.0.2.10"),
-                Step(label: "Kullanıcı", value: "root"),
-                Step(label: "Şifre", value: "ornek-sifre", secret: true),
+                Step(label: ui("Kullanıcı", "Username"), value: "root"),
+                Step(label: ui("Şifre", "Password"), value: "ornek-sifre", secret: true),
             ])]
         case .failed(let reason):
             // Var olan kayıt okunamadıysa üstüne asla yazma.
             canSave = false
-            notice = "Anahtar Zinciri açılamadı, değişiklikler kaydedilmeyecek: \(reason)"
+            notice = ui("Anahtar Zinciri açılamadı, değişiklikler kaydedilmeyecek: \(reason)", "Cannot access Keychain. Changes will not be saved. \(reason)")
         }
     }
 
     private func persist() {
         guard canSave else { return }
-        if let error = Vault.save(clips) {
-            notice = "Kaydedilemedi: \(error)"
+        if let error = Vault.save(clips, ui) {
+            notice = ui("Kaydedilemedi: \(error)", "Could not save: \(error)")
         } else {
             notice = nil
         }
     }
 
     // MARK: Aç / kapat
+
+    func openSettings() {
+        show()
+        stopNavigation()
+        editingSearch = false
+        confirmDelete = false
+        recording = nil
+        settingsOpen = true
+    }
 
     func toggle() {
         if visible { hide() } else { show() }
@@ -163,6 +182,7 @@ final class AppModel: ObservableObject {
         stopNavigation()
         editingSearch = false
         clearUndo()
+        settingsOpen = false
         recording = nil
         confirmDelete = false
         // Taslak bilerek durur: başka uygulamadan metin alıp dönebilirsin.
@@ -185,6 +205,7 @@ final class AppModel: ObservableObject {
     // MARK: Kaydırma
 
     func scroll(_ event: NSEvent) {
+        guard !settingsOpen else { return }
         let count = filtered.count
         guard count > 1 else { return }
         let dx = event.scrollingDeltaX
@@ -334,15 +355,15 @@ final class AppModel: ObservableObject {
         let count = current.steps.count
         let hint: String
         if current.index == count - 1 {
-            hint = count > 1 ? "Son adım hazır · ⌘V ile yapıştır" : "Panoda hazır"
+            hint = count > 1 ? ui("Son adım hazır · ⌘V ile yapıştır", "Last step ready · Paste with ⌘V") : ui("Panoda hazır", "Ready to paste")
         } else if watcher.isRunning {
-            hint = "⌘V ile yapıştır · \(current.index + 2). adım otomatik gelir"
+            hint = ui("⌘V ile yapıştır · \(current.index + 2). adım otomatik gelir", "Paste with ⌘V · Step \(current.index + 2) follows")
         } else if nextShortcutAvailable {
-            hint = "Sonraki için \(HotKeySlot.next.saved.label) · Erişilebilirlik izni gerekli"
+            hint = ui("Sonraki için \(HotKeySlot.next.saved.label) · Erişilebilirlik izni gerekli", "Next: \(HotKeySlot.next.saved.label) · Allow Accessibility for auto")
         } else {
-            hint = "Pano’ya Erişilebilirlik izni ver"
+            hint = ui("Pano’ya Erişilebilirlik izni ver", "Allow Accessibility access for Pano")
         }
-        let label = step.label.isEmpty ? (count > 1 ? "\(current.index + 1). adım" : "Kopyalandı") : step.label
+        let label = step.label.isEmpty ? (count > 1 ? ui("\(current.index + 1). adım", "Step \(current.index + 1)") : ui("Kopyalandı", "Copied")) : step.label
         setHUD(HUDState(title: current.title, label: label, index: current.index, count: count, hint: hint))
     }
 
@@ -450,13 +471,13 @@ final class AppModel: ObservableObject {
             return step.value.isEmpty ? nil : step
         }
         guard !clip.steps.isEmpty else {
-            notice = "En az bir adımın değeri dolu olmalı"
+            notice = ui("En az bir adımın değeri dolu olmalı", "Enter a value for at least one step")
             return
         }
         clip.title = clip.title.trimmingCharacters(in: .whitespacesAndNewlines)
         if clip.title.isEmpty {
             let label = clip.steps[0].label
-            clip.title = label.isEmpty ? "Adsız kart" : label
+            clip.title = label.isEmpty ? ui("Adsız kart", "Untitled card") : label
         }
         query = ""
         if let i = clips.firstIndex(where: { $0.id == clip.id }) {
@@ -573,6 +594,14 @@ final class AppModel: ObservableObject {
         let cmd = flags.contains(.command)
         let code = event.keyCode
 
+        let settingsShortcut = cmd && event.charactersIgnoringModifiers == ","
+        if settingsOpen {
+            if code == 53 || settingsShortcut { settingsOpen = false; return true }
+            // Ayarlar açıkken kartlara veya taslağa komut gönderme.
+            return ![48, 49, 123, 124, 125, 126].contains(code)
+        }
+        if settingsShortcut { openSettings(); return true }
+
         if draft != nil {
             if code == 48 && flags.intersection([.command, .option, .control]).isEmpty {
                 editorTab.send(flags.contains(.shift))
@@ -664,6 +693,7 @@ final class AppModel: ObservableObject {
         show()
         stopNavigation()
         editingSearch = false
+        settingsOpen = false
         recording = slot
     }
 
@@ -674,9 +704,9 @@ final class AppModel: ObservableObject {
         let taken = key.keyCode == other.saved.keyCode && key.modifiers == other.saved.modifiers
         if !taken && HotKeyCenter.shared.register(slot, key) {
             slot.store(key)
-            notice = "Yeni kısayol: \(key.label)"
+            notice = ui("Yeni kısayol: \(key.label)", "New shortcut: \(key.label)")
         } else {
-            notice = "\(key.label) kullanılamıyor, eski kısayol geçerli"
+            notice = ui("\(key.label) kullanılamıyor, eski kısayol geçerli", "\(key.label) is unavailable. Your old shortcut is still active.")
             if slot == .open { _ = HotKeyCenter.shared.register(.open, slot.saved) }
         }
         if slot == .next && queue == nil { HotKeyCenter.shared.unregister(.next) }

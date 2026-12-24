@@ -59,6 +59,7 @@ private struct CardPlacement: ViewModifier, Animatable {
 }
 
 private struct CardView: View {
+    @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
     @ObservedObject var model: AppModel
     let clip: Clip
@@ -91,7 +92,7 @@ private struct CardView: View {
             if focused {
                 action
             } else {
-                Label(deleting ? "Kartı sil" : "Kartı seç", systemImage: deleting ? "trash" : "arrow.up.forward")
+                Label(deleting ? ui("Kartı sil", "Delete card") : ui("Kartı seç", "Select card"), systemImage: deleting ? "trash" : "arrow.up.forward")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(hovering || deleting ? tint : theme.dim)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -111,7 +112,7 @@ private struct CardView: View {
         .onHover { hovering = $0 }
         .onChange(of: focused) { _ in page = 0 }
         .onChange(of: rows) { _ in page = 0 }
-        .accessibilityAction(named: Text(deleting ? "Kartı sil" : focused ? "Kartı kopyala" : "Kartı seç")) {
+        .accessibilityAction(named: Text(deleting ? ui("Kartı sil", "Delete card") : focused ? ui("Kartı kopyala", "Copy card") : ui("Kartı seç", "Select card"))) {
             model.tapCard(clip)
         }
     }
@@ -138,18 +139,18 @@ private struct CardView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 if theme == .minimal {
-                    Text("Kart \(number)").foregroundColor(theme.dim)
+                    Text(ui("Kart \(number)", "Card \(number)")).foregroundColor(theme.dim)
                 } else {
                     Image(systemName: theme == .jarvis ? "square.stack.3d.up" : "sun.horizon")
-                    Text(String(format: "KART %02d", number)).tracking(1.2)
+                    Text(String(format: ui("KART %02d", "CARD %02d"), number)).tracking(1.2)
                 }
                 Spacer()
                 if lastPage > 0 && focused && !deleting {
-                    pageButton(icon: "chevron.left", label: "Önceki adımlar", delta: -1)
+                    pageButton(icon: "chevron.left", label: ui("Önceki adımlar", "Previous steps"), delta: -1)
                     Text("\(first + 1)–\(min(first + rows, clip.steps.count)) / \(clip.steps.count)")
-                    pageButton(icon: "chevron.right", label: "Sonraki adımlar", delta: 1)
+                    pageButton(icon: "chevron.right", label: ui("Sonraki adımlar", "Next steps"), delta: 1)
                 } else {
-                    Text("\(clip.steps.count) adım")
+                    Text(ui.steps(clip.steps.count))
                         .foregroundColor(theme.dim)
                 }
             }
@@ -183,8 +184,8 @@ private struct CardView: View {
 
     private var action: some View {
         let many = clip.steps.count > 1
-        let title = deleting ? "Kartı sil" : copied ? (many ? "İlk adım kopyalandı" : "Kopyalandı")
-            : (many ? "Sırayla kopyala" : "Kopyala")
+        let title = deleting ? ui("Kartı sil", "Delete card") : copied ? (many ? ui("İlk adım kopyalandı", "First step copied") : ui("Kopyalandı", "Copied"))
+            : (many ? ui("Sırayla kopyala", "Copy in sequence") : ui("Kopyala", "Copy"))
         return Button { model.tapCard(clip) } label: {
             HStack(spacing: 9) {
                 Image(systemName: deleting ? "trash" : copied ? "checkmark.circle.fill" : "doc.on.doc")
@@ -209,6 +210,7 @@ private struct CardView: View {
 }
 
 private struct StepRow: View {
+    @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
     let step: Step
     let number: Int
@@ -224,7 +226,7 @@ private struct StepRow: View {
     }
 
     var body: some View {
-        let hint = startQueue == nil ? "Yalnızca bu adımı kopyala" : "İlk adımdan başlayarak sırayla kopyala"
+        let hint = startQueue == nil ? ui("Yalnızca bu adımı kopyala", "Copy only this step") : ui("İlk adımdan başlayarak sırayla kopyala", "Copy in sequence from the first step")
         HStack(spacing: 0) {
             Button(action: startQueue ?? copyOnly) {
                 value
@@ -246,8 +248,8 @@ private struct StepRow: View {
                     .frame(height: 59)
                     .contentShape(Rectangle())
                 }
-                .help("Yalnızca bu adımı kopyala")
-                .accessibilityLabel("Yalnızca \(number). adımı kopyala")
+                .help(ui("Yalnızca bu adımı kopyala", "Copy only this step"))
+                .accessibilityLabel(ui("Yalnızca \(number). adımı kopyala", "Copy only step \(number)"))
             }
         }
         .buttonStyle(.plain)

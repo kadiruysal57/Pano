@@ -36,6 +36,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleIdentifier</key><string>$KIMLIK</string>
   <key>CFBundleName</key><string>Pano</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>tr</string><string>en</string></array>
   <key>CFBundleExecutable</key><string>Pano</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>

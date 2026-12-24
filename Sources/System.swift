@@ -33,7 +33,7 @@ enum Vault {
         kSecAttrAccount as String: "kartlar",
     ]
 
-    static func load() -> LoadResult {
+    static func load(_ ui: AppLanguage) -> LoadResult {
         var query = base
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -46,19 +46,19 @@ enum Vault {
         do {
             return .ok(try JSONDecoder().decode([Clip].self, from: data))
         } catch {
-            return .failed("Kayıt okunamadı")
+            return .failed(ui("Kayıt okunamadı", "Could not read saved cards"))
         }
     }
 
     /// Hata varsa açıklamasını, yoksa nil döner.
-    static func save(_ clips: [Clip]) -> String? {
-        guard let data = try? JSONEncoder().encode(clips) else { return "Kayıt hazırlanamadı" }
+    static func save(_ clips: [Clip], _ ui: AppLanguage) -> String? {
+        guard let data = try? JSONEncoder().encode(clips) else { return ui("Kayıt hazırlanamadı", "Could not encode cards") }
         let change: [String: Any] = [kSecValueData as String: data]
         var status = SecItemUpdate(base as CFDictionary, change as CFDictionary)
         if status == errSecItemNotFound {
             var item = base
             item[kSecValueData as String] = data
-            item[kSecAttrLabel as String] = "Pano kartları"
+            item[kSecAttrLabel as String] = ui("Pano kartları", "Pano cards")
             status = SecItemAdd(item as CFDictionary, nil)
         }
         return status == errSecSuccess ? nil : message(status)
@@ -66,7 +66,7 @@ enum Vault {
 
     private static func message(_ status: OSStatus) -> String {
         if let text = SecCopyErrorMessageString(status, nil) { return text as String }
-        return "Hata \(status)"
+        return "OSStatus \(status)"
     }
 }
 

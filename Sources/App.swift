@@ -36,6 +36,7 @@ final class OverlayPanel: NSPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard let model = model else { return super.performKeyEquivalent(with: event) }
         if event.type == .keyDown, model.handleKey(event) { return true }
+        if model.settingsOpen { return super.performKeyEquivalent(with: event) }
         // Uygulamanın Düzen menüsü yok; metin alanlarının kısayollarını elle ilet.
         if (model.draft != nil || model.editingSearch), event.modifierFlags.contains(.command) {
             let shift = event.modifierFlags.contains(.shift)
@@ -65,6 +66,7 @@ final class OverlayPanel: NSPanel {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = AppModel()
+    private var ui: AppLanguage { model.ui }
     private var overlay: OverlayPanel?
     private var hudPanel: NSPanel?
     private var statusItem: NSStatusItem?
@@ -87,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let key = HotKeySlot.open.saved
         if !HotKeyCenter.shared.register(.open, key) {
-            model.notice = "\(key.label) başka bir uygulamada. Menü çubuğundan kısayolu değiştir."
+            model.notice = ui("\(key.label) başka bir uygulamada. Menü çubuğundan kısayolu değiştir.", "\(key.label) is in use. Change the shortcut in the menu bar.")
         }
         model.show()
     }
@@ -183,26 +185,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        add(menu, "Aç  (\(HotKeySlot.open.saved.label))", #selector(openDeck))
-        if model.queueActive { add(menu, "Kopyalama sırasını iptal et", #selector(cancelQueue)) }
+        add(menu, ui("Aç  (\(HotKeySlot.open.saved.label))", "Open  (\(HotKeySlot.open.saved.label))"), #selector(openDeck))
+        if model.queueActive { add(menu, ui("Kopyalama sırasını iptal et", "Cancel copy sequence"), #selector(cancelQueue)) }
         menu.addItem(.separator())
-        let themes = NSMenu(title: "Tema")
-        for theme in Theme.allCases {
-            let item = themes.addItem(withTitle: theme.name, action: #selector(selectTheme(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = theme.rawValue
-            item.state = model.theme == theme ? .on : .off
-        }
-        menu.addItem(withTitle: "Tema", action: nil, keyEquivalent: "").submenu = themes
-        add(menu, "Kart seçilince otomatik kopyala", #selector(toggleAutoCopy), on: model.autoCopy)
-        add(menu, "Mac açılınca başlat", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
-        add(menu, "⌘V ile sıradakine geç (Erişilebilirlik izni)", #selector(askPermission),
+        add(menu, ui("Ayarlar…", "Settings…"), #selector(openSettings))
+        add(menu, ui("Mac açılınca başlat", "Open at login"), #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
+        add(menu, ui("⌘V ile sıradakine geç (Erişilebilirlik izni)", "Advance on ⌘V (Accessibility permission)"), #selector(askPermission),
             on: PasteWatcher.trusted)
         menu.addItem(.separator())
-        add(menu, "Açma kısayolunu değiştir…", #selector(recordOpen))
-        add(menu, "Sıradaki kısayolunu değiştir…  (\(HotKeySlot.next.saved.label))", #selector(recordNext))
+        add(menu, ui("Açma kısayolunu değiştir…", "Change open shortcut…"), #selector(recordOpen))
+        add(menu, ui("Sıradaki kısayolunu değiştir…  (\(HotKeySlot.next.saved.label))", "Change next step shortcut…  (\(HotKeySlot.next.saved.label))"), #selector(recordNext))
         menu.addItem(.separator())
-        add(menu, "Çıkış", #selector(quit))
+        add(menu, ui("Çıkış", "Quit"), #selector(quit))
     }
 
     private func add(_ menu: NSMenu, _ title: String, _ action: Selector, on: Bool = false) {
@@ -213,12 +207,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openDeck() { model.show() }
-    @objc private func selectTheme(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let theme = Theme(rawValue: raw) else { return }
-        model.theme = theme
-    }
+    @objc private func openSettings() { model.openSettings() }
     @objc private func cancelQueue() { model.cancelQueue() }
-    @objc private func toggleAutoCopy() { model.autoCopy.toggle() }
     @objc private func askPermission() { PasteWatcher.askPermission() }
     @objc private func recordOpen() { model.startRecording(.open) }
     @objc private func recordNext() { model.startRecording(.next) }
@@ -232,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try SMAppService.mainApp.register()
             }
         } catch {
-            model.notice = "Başlangıç ayarı değişmedi: \(error.localizedDescription)"
+            model.notice = ui("Başlangıç ayarı değişmedi: \(error.localizedDescription)", "Could not change login setting: \(error.localizedDescription)")
             model.show()
         }
     }

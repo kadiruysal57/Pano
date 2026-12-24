@@ -13,15 +13,29 @@ struct RootView: View {
                 Color.clear.contentShape(Rectangle())
                     .onTapGesture { if model.draft == nil { model.hide() } }
 
-                if model.recording != nil {
-                    RecordingView()
-                } else if model.draft != nil {
-                    EditorView(model: model).padding(24)
-                } else {
-                    DeckView(model: model)
+                Group {
+                    if model.recording != nil {
+                        RecordingView()
+                    } else if model.draft != nil {
+                        EditorView(model: model).padding(24)
+                    } else {
+                        DeckView(model: model)
+                    }
+                }
+                .disabled(model.settingsOpen)
+                .allowsHitTesting(!model.settingsOpen)
+                .accessibilityHidden(model.settingsOpen)
+
+                if model.settingsOpen {
+                    GeometryReader { proxy in
+                        Color.black.opacity(0.13).contentShape(Rectangle()).onTapGesture { model.settingsOpen = false }
+                        SettingsPanel(model: model)
+                            .padding(.leading, proxy.size.width < 940 ? 24 : 42)
+                            .padding(.top, proxy.size.height < 690 ? 74 : 100)
+                    }
                 }
 
-                if let notice = model.notice {
+                if let notice = model.notice, !model.settingsOpen {
                     VStack {
                         Button { model.notice = nil } label: {
                             HStack {
@@ -46,21 +60,24 @@ struct RootView: View {
         .preferredColorScheme(theme.colorScheme)
         .environment(\.colorScheme, theme.colorScheme)
         .environment(\.panoTheme, theme)
+        .environment(\.panoLanguage, model.ui)
+        .environment(\.locale, Locale(identifier: model.ui.rawValue))
         .tint(theme.accent)
     }
 }
 
 struct RecordingView: View {
+    @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
     var body: some View {
         VStack(spacing: 16) {
             Image(systemName: "keyboard").font(.system(size: 34)).foregroundColor(theme.accent)
-            Text("Yeni kısayola bas")
+            Text(ui("Yeni kısayola bas", "Press a new shortcut"))
                 .font(.system(size: 26, weight: .semibold))
                 .foregroundColor(theme.text)
-            Text("⌘, ⌥ veya ⌃ ile bir tuş ya da tek başına bir F tuşu seç.")
+            Text(ui("⌘, ⌥ veya ⌃ ile bir tuş ya da tek başına bir F tuşu seç.", "Press a key with ⌘, ⌥ or ⌃, or a function key on its own."))
                 .foregroundColor(theme.dim)
-            KeyCap(key: "esc  Vazgeç")
+            KeyCap(key: ui("esc  Vazgeç", "esc  Cancel"))
         }
         .padding(36)
         .consolePanel()
@@ -68,6 +85,7 @@ struct RecordingView: View {
 }
 
 struct DeckView: View {
+    @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
     @ObservedObject var model: AppModel
 
@@ -96,7 +114,7 @@ struct DeckView: View {
     }
 
     private func header(width: CGFloat) -> some View {
-        let compact = width < 1270
+        let compact = width < 940
         return HStack(spacing: 12) {
             HStack(spacing: compact ? 10 : 18) {
                 HStack(spacing: 10) {
@@ -112,29 +130,19 @@ struct DeckView: View {
                             .foregroundColor(theme.text)
                     }
                 }
-                ThemePicker(selection: $model.theme, compact: width < 1280)
+                HUDButton(title: compact ? "" : ui("Ayarlar", "Settings"), key: "", icon: "gearshape") {
+                    model.openSettings()
+                }
+                .help(ui("Ayarlar (⌘,)", "Settings (⌘,)"))
+                .accessibilityLabel(ui("Ayarlar", "Settings"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             SearchBar(model: model)
                 .frame(width: compact ? 250 : 354)
 
-            HStack(spacing: compact ? 8 : 16) {
-                TransparencyControl(value: $model.backgroundTransparency, width: width)
-                Toggle(isOn: $model.autoCopy) {
-                    if !compact { Text("Otomatik kopyala") }
-                    else { Image(systemName: "doc.on.doc") }
-                }
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundColor(theme.dim)
-                .accessibilityLabel("Otomatik kopyala")
-                .help("Başka bir karta geçtiğinde ilk adımı panoya kopyala")
-                .disabled(model.confirmDelete)
-                IconControl(icon: "xmark", label: "Pano’yu kapat (Esc)") { model.hide() }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            IconControl(icon: "xmark", label: ui("Pano’yu kapat (Esc)", "Close Pano (Esc)")) { model.hide() }
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, compact ? 24 : 42)
     }
@@ -142,19 +150,19 @@ struct DeckView: View {
     @ViewBuilder private func navigation(count: Int) -> some View {
         HStack(spacing: 16) {
             if let deleted = model.deleted, !model.confirmDelete {
-                Text("“\(deleted.clip.title)” silindi")
+                Text(ui("“\(deleted.clip.title)” silindi", "Deleted “\(deleted.clip.title)”"))
                     .foregroundColor(theme.text)
                     .lineLimit(1).truncationMode(.middle)
-                HUDButton(title: "Geri al", key: "⌘Z", icon: "arrow.uturn.backward") { model.undoDelete() }
+                HUDButton(title: ui("Geri al", "Undo"), key: "⌘Z", icon: "arrow.uturn.backward") { model.undoDelete() }
                     .fixedSize()
             } else if count > 1 {
-                IconControl(icon: "chevron.left", label: "Önceki kart (←)") { model.move(-1) }
+                IconControl(icon: "chevron.left", label: ui("Önceki kart (←)", "Previous card (←)")) { model.move(-1) }
                     .disabled(model.focusIndex == 0)
                 Text("\(model.focusIndex + 1) / \(count)")
                     .font(theme.detailFont(13))
                     .foregroundColor(theme.text)
-                    .accessibilityLabel("\(count) karttan \(model.focusIndex + 1). kart")
-                IconControl(icon: "chevron.right", label: "Sonraki kart (→)") { model.move(1) }
+                    .accessibilityLabel(ui("\(count) karttan \(model.focusIndex + 1). kart", "Card \(model.focusIndex + 1) of \(count)"))
+                IconControl(icon: "chevron.right", label: ui("Sonraki kart (→)", "Next card (→)")) { model.move(1) }
                     .disabled(model.focusIndex == count - 1)
             }
         }
@@ -172,23 +180,23 @@ struct DeckView: View {
     private func footer(compact: Bool) -> some View {
         HStack(spacing: 6) {
             if model.confirmDelete {
-                Label("Silinecek karta tıkla", systemImage: "trash")
+                Label(ui("Silinecek karta tıkla", "Click a card to delete it"), systemImage: "trash")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(theme.danger)
                     .padding(.horizontal, 12)
-                HUDButton(title: "Vazgeç", key: "esc", icon: "xmark") { model.confirmDelete = false }
+                HUDButton(title: ui("Vazgeç", "Cancel"), key: "esc", icon: "xmark") { model.confirmDelete = false }
             } else {
-                HUDButton(title: "Yeni kart", key: compact ? "" : "⌘N", icon: "plus", primary: model.clips.isEmpty) {
+                HUDButton(title: ui("Yeni kart", "New card"), key: compact ? "" : "⌘N", icon: "plus", primary: model.clips.isEmpty) {
                     model.newClip(fromClipboard: false)
                 }
-                HUDButton(title: "Panodan ekle", key: compact ? "" : "⌘V", icon: "doc.on.clipboard") {
+                HUDButton(title: ui("Panodan ekle", "Add from clipboard"), key: compact ? "" : "⌘V", icon: "doc.on.clipboard") {
                     model.newClip(fromClipboard: true)
                 }
                 if model.focused != nil {
                     Rectangle().fill(theme.dim.opacity(0.23)).frame(width: 1, height: 24)
                         .padding(.horizontal, 6)
-                    HUDButton(title: "Düzenle", key: compact ? "" : "⌘E", icon: "pencil") { model.edit() }
-                    HUDButton(title: "Sil", key: compact ? "" : "⌘⌫", icon: "trash", tint: theme.danger) {
+                    HUDButton(title: ui("Düzenle", "Edit"), key: compact ? "" : "⌘E", icon: "pencil") { model.edit() }
+                    HUDButton(title: ui("Sil", "Delete"), key: compact ? "" : "⌘⌫", icon: "trash", tint: theme.danger) {
                         model.requestDelete()
                     }
                 }
@@ -202,13 +210,13 @@ struct DeckView: View {
         VStack(spacing: 16) {
             Image(systemName: model.query.isEmpty ? "square.stack.3d.up" : "magnifyingglass")
                 .font(.system(size: 36)).foregroundColor(theme.accent)
-            Text(model.query.isEmpty ? "İlk kartını oluştur" : "Eşleşen kart yok")
+            Text(model.query.isEmpty ? ui("İlk kartını oluştur", "Create your first card") : ui("Eşleşen kart yok", "No matching cards"))
                 .font(.system(size: 24, weight: .semibold)).foregroundColor(theme.text)
             if model.query.isEmpty {
-                Text("Yeni bir kart aç veya panodaki metni ekle.")
+                Text(ui("Yeni bir kart aç veya panodaki metni ekle.", "Create a card or import text from your clipboard."))
                     .foregroundColor(theme.dim)
             } else {
-                HUDButton(title: "Aramayı temizle", key: "esc", icon: "xmark") {
+                HUDButton(title: ui("Aramayı temizle", "Clear search"), key: "esc", icon: "xmark") {
                     model.editingSearch = false
                     model.setQuery("")
                 }
@@ -219,40 +227,8 @@ struct DeckView: View {
     }
 }
 
-private struct TransparencyControl: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduced
-    @Environment(\.panoTheme) private var theme
-    @Binding var value: Double
-    let width: CGFloat
-
-    var body: some View {
-        HStack(spacing: 7) {
-            if width >= 1360 {
-                Text("Saydamlık").fixedSize()
-            } else {
-                Image(systemName: "square.on.square")
-            }
-            Slider(value: reduced ? .constant(0) : $value, in: 0...100)
-                .controlSize(.small)
-                .frame(width: width < 940 ? 62 : 82)
-                .accessibilityLabel("Arka plan saydamlığı")
-                .accessibilityValue("%\(Int(value))")
-            Text("%\(reduced ? 0 : Int(value))")
-                .monospacedDigit()
-                .frame(width: 38, alignment: .trailing)
-        }
-        .font(.system(size: 12, weight: .medium))
-        .foregroundColor(theme.text)
-        .padding(.horizontal, 9)
-        .frame(height: 34)
-        .background(theme.panel, in: RoundedRectangle(cornerRadius: 10))
-        .fixedSize()
-        .disabled(reduced)
-        .help(reduced ? "macOS’te Saydamlığı azalt açık" : "Arka plan saydamlığı · \(theme.name)")
-    }
-}
-
 private struct SearchBar: View {
+    @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
     @ObservedObject var model: AppModel
     @FocusState private var editing: Bool
@@ -261,13 +237,13 @@ private struct SearchBar: View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").foregroundColor(theme.accent)
             if model.editingSearch {
-                TextField("Kart veya adım ara", text: Binding(get: { model.query }, set: model.setQuery))
+                TextField(ui("Kart veya adım ara", "Search cards or steps"), text: Binding(get: { model.query }, set: model.setQuery))
                     .textFieldStyle(.plain)
                     .focused($editing)
                     .onAppear { editing = true }
                     .onChange(of: editing) { focused in if !focused { model.editingSearch = false } }
             } else {
-                Text(model.query.isEmpty ? "Kart veya adım ara" : model.query)
+                Text(model.query.isEmpty ? ui("Kart veya adım ara", "Search cards or steps") : model.query)
                     .foregroundColor(model.query.isEmpty ? theme.dim : theme.text)
                     .lineLimit(1).truncationMode(.head)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -277,7 +253,7 @@ private struct SearchBar: View {
                     model.setQuery("")
                 } label: {
                     Image(systemName: "xmark.circle.fill").frame(width: 24, height: 26)
-                }.buttonStyle(.plain).accessibilityLabel("Aramayı temizle")
+                }.buttonStyle(.plain).accessibilityLabel(ui("Aramayı temizle", "Clear search"))
             } else if !model.editingSearch {
                 KeyCap(key: "⌘F").foregroundColor(theme.dim)
             }

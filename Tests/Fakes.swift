@@ -4,8 +4,8 @@ import Foundation
 enum Vault {
     enum LoadResult { case ok([Clip]), empty, failed(String) }
     static var saved: [Clip] = []
-    static func load() -> LoadResult { .ok(saved) }
-    static func save(_ clips: [Clip]) -> String? { saved = clips; return nil }
+    static func load(_ ui: AppLanguage) -> LoadResult { .ok(saved) }
+    static func save(_ clips: [Clip], _ ui: AppLanguage) -> String? { saved = clips; return nil }
 }
 
 enum Clipboard {

@@ -22,7 +22,7 @@ The [installer](kur.sh) compiles Swift locally, signs the app on your Mac and op
 
 ## Try a card
 
-Pano's interface is in Turkish. Try this example with a three-field contact form.
+Try this example with a three-field contact form.
 
 ```text
 Name: Deniz Kaya
@@ -30,7 +30,7 @@ Email: deniz@example.com
 Company: Studio 57
 ```
 
-1. Copy the three lines above. Open Pano with **⌥V** and choose **Panodan ekle** (import from clipboard). Pano turns each labeled line into a step.
+1. Copy the three lines above. Open Pano with **⌥V** and choose **Add from clipboard**. Pano turns each labeled line into a step.
 2. Name the card `Demo` and press **⌘Return** to save. Press **Esc** to close Pano.
 3. Click the first field in your form. Press **⌥V**, type `Demo`, then press **Return** to start the sequence.
 4. Paste with **⌘V**. When the progress indicator shows the next step, press **Tab** to move to the next field and paste again. Repeat for the company.
@@ -60,15 +60,17 @@ Without permission, or when pasting from a context menu, press **⌥B** after ea
 
 ## Make it yours
 
-![Pano in the Jarvis theme with a three-step server card](build/Pano.png)
+Open **Settings** in the upper left or press **⌘,**. By default, **System** follows your Mac’s preferred supported language. Choose **English** or **Türkçe** to override it. Your saved card content stays unchanged.
 
-Choose **Jarvis**, [**Minimal**](build/Minimal.png) or [**Kehribar** (Amber)](build/Kehribar.png). Use the **Saydamlık** slider in the upper right. Each theme remembers its background transparency from 0% to 100%. macOS **Reduce Transparency** takes precedence.
+![Pano settings with English selected](docs/settings.png)
 
-Turn off **Otomatik kopyala** if you prefer to browse cards without changing your clipboard. This setting controls copying on selection, independently of automatic advance after pasting.
+Choose **Jarvis**, [**Minimal**](build/Minimal.png) or [**Amber**](build/Kehribar.png). Use the **Background transparency** slider in Settings. Each theme remembers its background transparency from 0% to 100%. macOS **Reduce Transparency** takes precedence.
+
+Turn off **Auto-copy** if you prefer to browse cards without changing your clipboard. This setting controls copying on selection, independently of automatic advance after pasting.
 
 ## Privacy
 
-Pano saves cards in macOS Keychain. Mark a step **Gizli** (hidden) in the [editor](build/Kart.png) to mask its value and exclude it from search. Keep sensitive text out of visible titles and labels.
+Pano saves cards in macOS Keychain. Mark a step **Hidden** in the [editor](docs/editor.png) to mask its value and exclude it from search. Keep sensitive text out of visible titles and labels.
 
 Pano marks hidden values for local clipboard use and asks clipboard managers to skip them. Other apps may still read or retain clipboard contents. If Pano is running and the clipboard is unchanged, it clears a hidden value after 90 seconds.
 

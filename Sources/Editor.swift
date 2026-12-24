@@ -5,6 +5,7 @@ private enum EditorField: Hashable {
 }
 
 struct EditorView: View {
+    @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
     @ObservedObject var model: AppModel
     @FocusState private var focus: EditorField?
@@ -26,24 +27,24 @@ struct EditorView: View {
             HStack(spacing: 10) {
                 Image(systemName: isNew ? "plus.square.on.square" : "square.and.pencil")
                     .foregroundColor(theme.accent)
-                Text(isNew ? "Yeni kart" : "Kartı düzenle")
+                Text(isNew ? ui("Yeni kart", "New card") : ui("Kartı düzenle", "Edit card"))
                     .foregroundColor(theme.text)
                 Spacer()
-                Text("\(steps.count) ADIM")
+                Text(ui.steps(steps.count).uppercased())
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .tracking(1.5)
                     .foregroundColor(theme.accent)
             }
             .font(.system(size: 22, weight: .semibold, design: theme.titleDesign))
             VStack(alignment: .leading, spacing: 7) {
-                Text("Kart adı")
+                Text(ui("Kart adı", "Card name"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(theme.dim)
-                TextField("Örn. Canlı sunucu", text: title)
+                TextField(ui("Örn. Canlı sunucu", "e.g. Production server"), text: title)
                     .textFieldStyle(.plain)
                     .font(.system(size: 17, weight: .medium))
                     .focused($focus, equals: .title)
-                    .accessibilityLabel("Kart adı")
+                    .accessibilityLabel(ui("Kart adı", "Card name"))
                     .padding(.horizontal, 12)
                     .frame(height: 42)
                     .editorInput(theme, active: focus == .title)
@@ -84,26 +85,26 @@ struct EditorView: View {
                 Image(systemName: hasValue ? "arrow.down" : "info.circle")
                     .foregroundColor(theme.accent)
                 if steps.isEmpty {
-                    Text("Kartı kaydetmek için bir adım ekle.")
+                    Text(ui("Kartı kaydetmek için bir adım ekle.", "Add a step to save this card."))
                 } else if !hasValue {
-                    Text("Kartı kaydetmek için en az bir değer gir.")
+                    Text(ui("Kartı kaydetmek için en az bir değer gir.", "Enter at least one value to save this card."))
                 } else if steps.count == 1 {
-                    Text("Sırayla kopyalamak için bir adım daha ekle.")
+                    Text(ui("Sırayla kopyalamak için bir adım daha ekle.", "Add another step to copy in sequence."))
                 } else {
-                    Text("Her ⌘V sonraki değeri hazırlar. Otomatik geçiş için Erişilebilirlik izni gerekir.")
+                    Text(ui("Her ⌘V sonraki değeri hazırlar. Otomatik geçiş için Erişilebilirlik izni gerekir.", "Each ⌘V prepares the next value. Auto-advance requires Accessibility permission."))
                 }
             }
             .font(.system(size: 12))
             .foregroundColor(theme.dim)
             HStack(spacing: 10) {
-                HUDButton(title: "Adım ekle", key: "", icon: "plus") {
+                HUDButton(title: ui("Adım ekle", "Add step"), key: "", icon: "plus") {
                     let step = Step()
                     model.draft?.steps.append(step)
                     addedStep = step.id
                 }
                 Spacer()
-                HUDButton(title: "Vazgeç", key: "esc", icon: "xmark") { model.cancelEdit() }
-                HUDButton(title: "Kaydet", key: "⌘↩", icon: "checkmark", primary: true) { model.saveDraft() }
+                HUDButton(title: ui("Vazgeç", "Cancel"), key: "esc", icon: "xmark") { model.cancelEdit() }
+                HUDButton(title: ui("Kaydet", "Save"), key: "⌘↩", icon: "checkmark", primary: true) { model.saveDraft() }
                     .disabled(!hasValue)
             }
         }
@@ -115,6 +116,7 @@ struct EditorView: View {
 }
 
 private struct StepEditor: View {
+    @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
     @ObservedObject var model: AppModel
     @Binding var step: Step
@@ -132,17 +134,17 @@ private struct StepEditor: View {
                     Text(String(format: "%02d", number))
                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                         .foregroundColor(theme.accent)
-                    Text("Etiket")
+                    Text(ui("Etiket", "Label"))
                 }
                 .frame(width: labelWidth, alignment: .leading)
-                Text("Değer")
+                Text(ui("Değer", "Value"))
                 Spacer()
                 if Parser.canSplit(step.value) {
-                    Button("Satırlara böl") { model.splitStep(step.id) }
+                    Button(ui("Satırlara böl", "Split by line")) { model.splitStep(step.id) }
                         .buttonStyle(.plain)
                         .foregroundColor(theme.warning)
                 }
-                Toggle("Gizli", isOn: $step.secret)
+                Toggle(ui("Gizli", "Hidden"), isOn: $step.secret)
                     .toggleStyle(.checkbox)
                     .onChange(of: step.secret) { _ in revealed = false }
                 Button {
@@ -155,16 +157,16 @@ private struct StepEditor: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Adımı sil")
-                .accessibilityLabel("\(number). adımı sil")
+                .help(ui("Adımı sil", "Delete step"))
+                .accessibilityLabel(ui("\(number). adımı sil", "Delete step \(number)"))
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundColor(theme.dim)
             HStack(alignment: .top, spacing: 12) {
-                TextField("Örn. Kullanıcı adı", text: $step.label)
+                TextField(ui("Örn. Kullanıcı adı", "e.g. Username"), text: $step.label)
                     .textFieldStyle(.plain)
                     .focused($focus, equals: .label(step.id))
-                    .accessibilityLabel("\(number). adım etiketi")
+                    .accessibilityLabel(ui("\(number). adım etiketi", "Step \(number) label"))
                     .padding(.horizontal, 10)
                     .frame(width: labelWidth, height: 36)
                     .editorInput(theme, active: focus == .label(step.id))
@@ -178,10 +180,10 @@ private struct StepEditor: View {
     private var valueField: some View {
         HStack(spacing: 0) {
             if concealed {
-                SecureField("Gizli değer", text: $step.value)
+                SecureField(ui("Gizli değer", "Hidden value"), text: $step.value)
                     .textFieldStyle(.plain)
                     .focused($focus, equals: .value(step.id))
-                    .accessibilityLabel("\(number). adım gizli değeri")
+                    .accessibilityLabel(ui("\(number). adım gizli değeri", "Hidden value for step \(number)"))
                     .padding(.leading, 10)
                     .frame(height: 36)
             } else {
@@ -189,11 +191,11 @@ private struct StepEditor: View {
                     .scrollContentBackground(.hidden)
                     .autocorrectionDisabled()
                     .focused($focus, equals: .value(step.id))
-                    .accessibilityLabel("\(number). adım değeri")
+                    .accessibilityLabel(ui("\(number). adım değeri", "Step \(number) value"))
                     .frame(height: step.value.contains("\n") ? 84 : 20)
                     .overlay(alignment: .leading) {
                         if step.value.isEmpty {
-                            Text("Yaz veya yapıştır")
+                            Text(ui("Yaz veya yapıştır", "Type or paste"))
                                 .foregroundColor(theme.dim)
                                 .padding(.leading, 5)
                                 .allowsHitTesting(false)
@@ -213,8 +215,8 @@ private struct StepEditor: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(concealed ? "Değeri göster" : "Değeri gizle")
-                .accessibilityLabel(concealed ? "Değeri göster" : "Değeri gizle")
+                .help(concealed ? ui("Değeri göster", "Show value") : ui("Değeri gizle", "Hide value"))
+                .accessibilityLabel(concealed ? ui("Değeri göster", "Show value") : ui("Değeri gizle", "Hide value"))
             }
         }
         .font(.system(size: 13, design: .monospaced))

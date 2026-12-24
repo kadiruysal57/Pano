@@ -6,7 +6,7 @@
 
 ![Örnek akışta Pano kartındaki ad, e-posta ve şirket bilgileri sırayla üç form alanına yapıştırılıyor](docs/pano.gif)
 
-**macOS 13+** · Swift ve SwiftUI · Türkçe arayüz · Yerel depolama · Harici paket yok
+**macOS 13+** · Swift ve SwiftUI · Türkçe ve İngilizce arayüz · Yerel depolama · Harici paket yok
 
 ## Nerede işine yarar?
 
@@ -62,9 +62,11 @@ E-posta: deniz@example.com
 
 ## Temalar
 
-Sol üstten veya menü çubuğundaki **Tema** menüsünden görünümü seç. Sağ üstteki **Saydamlık** kaydırıcısını sağa çektikçe masaüstü daha görünür olur. Pano her tema için %0–100 arasındaki tercihini ayrı kaydeder. macOS’te **Saydamlığı azalt** açıksa arka plan opak kalır.
+Sol üstteki **[Ayarlar](docs/ayarlar.png)** düğmesiyle veya **⌘,** ile dil, tema, arka plan saydamlığı ve otomatik kopyalamayı yönetebilirsin. **Sistem** seçeneği Mac’inin tercih ettiği desteklenen dili kullanır. İstersen **Türkçe** veya **English** seç. Kart içerikleri aynı kalır.
 
-![Jarvis temasında Pano, arama alanı, saydamlık ayarı ve kopyalama kartları](build/Pano.png)
+**Arka plan saydamlığı** kaydırıcısını sağa çektikçe masaüstü daha görünür olur. Pano her tema için %0–100 arasındaki tercihini ayrı kaydeder. macOS’te **Saydamlığı azalt** açıksa arka plan opak kalır.
+
+![Jarvis temasında Pano, arama alanı, ayarlar düğmesi ve kopyalama kartları](build/Pano.png)
 
 | Minimal · Açık ve sade | Kehribar · Gün batımı |
 | --- | --- |

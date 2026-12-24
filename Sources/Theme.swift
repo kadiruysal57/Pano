@@ -75,26 +75,27 @@ extension Theme {
     }
 }
 
-struct ThemePicker: View {
-    @Binding var selection: Theme
-    let compact: Bool
-    @State private var hovered: Theme?
+private struct SettingsChoice<Option: Hashable>: View {
+    @Environment(\.panoTheme) private var theme
+    @Binding var selection: Option
+    let options: [Option]
+    let title: (Option) -> String
+    var icon: ((Option) -> String)? = nil
+    @State private var hovered: Option?
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(Theme.allCases, id: \.self) { option in
+            ForEach(options, id: \.self) { option in
                 let selected = option == selection
                 Button { selection = option } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: option.symbol)
-                            .frame(width: 16)
-                        if !compact { Text(option.name) }
+                        if let icon { Image(systemName: icon(option)) }
+                        Text(title(option))
                     }
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(selected ? selection.panel : selection.dim)
-                    .padding(.horizontal, compact ? 8 : 10)
-                    .frame(height: 30)
-                    .background(selection.accent.opacity(selected ? 1 : hovered == option ? 0.12 : 0),
+                    .foregroundColor(selected ? theme.panel : theme.dim)
+                    .frame(maxWidth: .infinity, minHeight: 30)
+                    .background(theme.accent.opacity(selected ? 1 : hovered == option ? 0.12 : 0),
                                 in: RoundedRectangle(cornerRadius: 8))
                     .contentShape(Rectangle())
                 }
@@ -103,16 +104,81 @@ struct ThemePicker: View {
                     if inside { hovered = option }
                     else if hovered == option { hovered = nil }
                 }
-                .help("\(option.name) teması")
-                .accessibilityLabel("\(option.name) teması")
+                .accessibilityLabel(title(option))
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(3)
-        .fixedSize()
-        .background(selection.panel, in: RoundedRectangle(cornerRadius: 11))
-        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(selection.accent.opacity(0.16)).allowsHitTesting(false))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tema")
+        .background(theme.panel, in: RoundedRectangle(cornerRadius: 11))
+        .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(theme.accent.opacity(0.16)).allowsHitTesting(false))
+    }
+}
+
+struct SettingsPanel: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.panoTheme) private var theme
+    @Environment(\.panoLanguage) private var ui
+    @Environment(\.accessibilityReduceTransparency) private var reduced
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Label(ui("Ayarlar", "Settings"), systemImage: "gearshape")
+                    .font(.system(size: 19, weight: .semibold, design: theme.titleDesign))
+                Spacer()
+                IconControl(icon: "xmark", label: ui("Ayarları kapat", "Close settings")) {
+                    model.settingsOpen = false
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(ui("Dil", "Language"))
+                SettingsChoice(selection: $model.language, options: AppLanguage.allCases, title: { choice in
+                    switch choice {
+                    case .system: return ui("Sistem", "System")
+                    case .turkish: return "Türkçe"
+                    case .english: return "English"
+                    }
+                })
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(ui("Tema", "Theme"))
+                SettingsChoice(selection: $model.theme, options: Theme.allCases,
+                               title: { $0.name(ui) }, icon: { $0.symbol })
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(ui("Arka plan saydamlığı", "Background transparency"))
+                    Spacer()
+                    let percent = Int(reduced ? 0 : model.backgroundTransparency)
+                    Text(ui("%\(percent)", "\(percent)%"))
+                        .monospacedDigit()
+                        .foregroundColor(theme.accent)
+                }
+                Slider(value: reduced ? .constant(0) : $model.backgroundTransparency, in: 0...100)
+                    .accessibilityLabel(ui("Arka plan saydamlığı", "Background transparency"))
+                    .disabled(reduced)
+                if reduced {
+                    Text(ui("macOS’te Saydamlığı azalt açık.", "Reduce Transparency is enabled in macOS."))
+                        .font(.caption).foregroundColor(theme.dim)
+                }
+            }
+            Divider()
+            Toggle(isOn: $model.autoCopy) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(ui("Otomatik kopyala", "Auto-copy"))
+                    Text(ui("Kart değiştirince ilk adımı kopyala.", "Copy the first step when switching cards."))
+                        .font(.system(size: 12)).foregroundColor(theme.dim)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundColor(theme.text)
+        .padding(20)
+        .frame(width: 354)
+        .consolePanel()
+        .contentShape(Rectangle())
     }
 }
