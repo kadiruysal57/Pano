@@ -1,0 +1,102 @@
+# Pano
+
+**Türkçe** · [English](README.en.md) · [Kurulum](#kurulum) · [İlk kartın](#ilk-kartın) · [Kısayollar](#kısayollar) · [Temalar](#temalar)
+
+**Bir kart seç, her ⌘V’de farklı bir değer yapıştır.** Pano, sık kullandığın metinleri kartlar halinde saklayan bir macOS menü çubuğu uygulaması. Ad, e-posta ve şirket bilgilerini bir kez kaydet. Bir form doldururken notlarına dönmeden **⌘V → Tab → ⌘V → Tab → ⌘V** ile üç alanı tamamla.
+
+![Örnek akışta Pano kartındaki ad, e-posta ve şirket bilgileri sırayla üç form alanına yapıştırılıyor](docs/pano.gif)
+
+**macOS 13+** · Swift ve SwiftUI · Türkçe arayüz · Yerel depolama · Harici paket yok
+
+## Nerede işine yarar?
+
+- **Form doldururken** iletişim ve teslimat bilgilerini alanların sırasına göre kaydet.
+- **Sunucuya bağlanırken** adres, port ve kullanıcı adını tek kartta tut. Yalnızca port lazımsa ikinci satırın kopyalama simgesine tıkla.
+- **Destek yanıtı yazarken** sık kullandığın çok satırlı metni tek adımda sakla. Kartın adını yazarak bul ve yapıştır.
+
+## Kurulum
+
+macOS 13 Ventura veya üzeri ve Apple Command Line Tools gerekir. Derleyici kurulu değilse Terminal’de `xcode-select --install` çalıştır ve kurulumun tamamlanmasını bekle.
+
+```bash
+git clone https://github.com/kadiruysal57/Pano.git
+cd Pano
+bash kur.sh
+```
+
+Git kullanmadan kurmak için [ZIP dosyasını indir](https://github.com/kadiruysal57/Pano/archive/refs/heads/main.zip), arşivi aç ve çıkarılan klasörde Terminal’den `bash kur.sh` çalıştır.
+
+[Kurulum betiği](kur.sh) Pano’yu Mac’inde derleyip yerel olarak imzalar, `/Applications` veya `~/Applications` klasörüne kurar ve açar. Sonrasında **⌥V (Option + V)** ile her uygulamadan çağırabilirsin. Kısayol başka bir uygulamada kullanılıyorsa menü çubuğundaki Pano simgesinden değiştir.
+
+## İlk kartın
+
+Aşağıdaki üç satırı birlikte kopyala.
+
+```text
+Ad soyad: Deniz Kaya
+E-posta: deniz@example.com
+Şirket: Studio 57
+```
+
+1. **⌥V** ile Pano’yu aç. **Panodan ekle** seçeneğine tıkla. Pano her satırı ayrı bir adıma dönüştürür.
+2. Kartın adını **İletişim** yap, **⌘Return** ile kaydet ve **Esc** ile kapat.
+3. Formdaki ilk alana tıkla. **⌥V** ile Pano’yu aç, `İletişim` yaz ve **Return** tuşuna bas. İlk değer artık panoda.
+4. **⌘V** ile yapıştır. Ekranın üstündeki gösterge **2/3** olduğunda **Tab** ile sonraki alana geç ve yeniden yapıştır. Üçüncü alan için tekrarla.
+
+**Sadece e-posta mı lazım?** Kart seçiliyken **⌘2** tuşlarına bas. İlk satırın metnine tıklamak sırayı başlatır. Sağındaki kopyalama simgesi yalnızca o değeri alır.
+
+<details>
+<summary>Kart düzenleyicisini gör</summary>
+
+![Etiket, değer ve gizlilik seçenekleriyle üç adımlı kart düzenleyicisi](build/Kart.png)
+
+</details>
+
+## Otomatik geçiş ve izinler
+
+**Otomatik geçiş** için **Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik** bölümünde Pano’ya izin ver. Pano yalnızca sıra etkin olduğunda diğer uygulamalardaki **⌘V** ve **⌘⇧V** kısayollarını izler. Hedef uygulama yapıştırmayı reddetse bile kısayol sırayı ilerletebilir.
+
+**İzin vermeden de kullanabilirsin.** Yapıştırdıktan sonra **⌥B** ile sonraki değeri hazırla. Sağ tık menüsünden yapıştırıyorsan da bu kısayolu kullan. Başka bir şey kopyaladığında sıra durur. Menü çubuğundan da iptal edebilirsin.
+
+**Otomatik kopyala** ayarı kartlar arasında gezinirken seçilen kartın ilk değerini panoya alır. Mevcut pano içeriğini koruyarak gezinmek için bu ayarı kapatabilirsin. Yapıştırma sonrası otomatik geçiş çalışmaya devam eder.
+
+## Temalar
+
+Sol üstten veya menü çubuğundaki **Tema** menüsünden görünümü seç. Sağ üstteki **Saydamlık** kaydırıcısını sağa çektikçe masaüstü daha görünür olur. Pano her tema için %0–100 arasındaki tercihini ayrı kaydeder. macOS’te **Saydamlığı azalt** açıksa arka plan opak kalır.
+
+![Jarvis temasında Pano, arama alanı, saydamlık ayarı ve kopyalama kartları](build/Pano.png)
+
+| Minimal · Açık ve sade | Kehribar · Gün batımı |
+| --- | --- |
+| [![Minimal teması](build/Minimal.png)](build/Minimal.png) | [![Kehribar teması](build/Kehribar.png)](build/Kehribar.png) |
+
+## Kısayollar
+
+| İşlem | Varsayılan kısayol |
+| --- | --- |
+| Pano’yu aç veya kapat | ⌥V |
+| Kart veya adım ara | Yazmaya başla veya ⌘F |
+| Kartlar arasında gezin | Yön tuşları veya kaydırma |
+| Seçili karttan sırayı başlat | Return |
+| Tek bir adımı kopyala | ⌘1 … ⌘9 |
+| Sonraki adımı elle hazırla | ⌥B |
+| Yeni kart oluştur / panodan ekle / düzenle | Kart ekranında ⌘N / ⌘V / ⌘E |
+| Düzenleyicide ileri / geri git | Tab / ⇧Tab |
+| Kaydet | ⌘Return |
+| Kartı taşı | Arama kapalıyken ⌘← / ⌘→ |
+| Silme moduna geç | ⌘Delete, ardından silinecek karta tıkla |
+| Son silmeyi geri al | Pano açıkken 8 saniye içinde ⌘Z |
+
+## Gizlilik
+
+Kartlar macOS Anahtar Zinciri’nde saklanır. **Gizli** olarak işaretlediğin değerler maskelenir ve aramaya dahil edilmez. Kart adları ve etiketler görünür kalır.
+
+Pano, gizli değerleri yerel panoya yazar ve pano geçmişi uygulamalarına kaydetmemeleri için işaretler. Diğer uygulamalar yine de pano içeriğini okuyabilir veya saklayabilir. Pano çalışmaya devam ediyorsa ve pano değişmediyse gizli değer 90 saniye sonra temizlenir.
+
+## Güncelleme ve katkı
+
+Açık taslağını kaydet. Git ile kurduysan proje klasöründe `git pull --ff-only && bash kur.sh` çalıştır. Betik çalışan sürümü kapatır, uygulamayı yeniler ve Pano’nun Erişilebilirlik iznini sıfırlar. Otomatik geçiş için yeniden izin vermen gerekebilir.
+
+Değişikliklerini `bash Tests/check.sh` ile sınayabilirsin. Testler gerçek pano ve Anahtar Zinciri yerine bellekte örnek veriler kullanır.
+
+Pano işini kolaylaştırdıysa projeye **★ Star** vererek başkalarının da keşfetmesine yardımcı olabilirsin. [Hata bildir veya yeni bir kullanım fikri paylaş](https://github.com/kadiruysal57/Pano/issues). Örneklerinde gerçek parolalarını veya kişisel bilgilerini kullanma.

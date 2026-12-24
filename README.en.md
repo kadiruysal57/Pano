@@ -1,0 +1,77 @@
+# Pano
+
+[🇹🇷 Türkçe](README.md) · **English** · [Install](#install) · [Try a card](#try-a-card) · [Shortcuts](#shortcuts)
+
+**Copy once. Paste a different value into each field.** Pano is a native macOS menu bar app for text you reuse. Save a contact, a server profile or a support reply as a card. Pick it with **⌥V**, then paste each value in order without switching back to your notes.
+
+![A single contact card fills three fields, one paste at a time](docs/pano.gif)
+
+## Install
+
+You need **macOS 13 Ventura or later** and Apple's Command Line Tools. If you don't have the tools, run `xcode-select --install` in Terminal and wait for installation to finish.
+
+```sh
+git clone https://github.com/kadiruysal57/Pano.git
+cd Pano
+bash kur.sh
+```
+
+Or [download the ZIP](https://github.com/kadiruysal57/Pano/archive/refs/heads/main.zip), extract it and run `bash kur.sh` in the extracted folder.
+
+The [installer](kur.sh) compiles Swift locally, signs the app on your Mac and opens it from `/Applications` or `~/Applications`. To update a Git checkout, save any open draft, then run `git pull --ff-only && bash kur.sh` in the project folder. The installer replaces the running app and resets its Accessibility permission.
+
+## Try a card
+
+Pano's interface is in Turkish. Try this example with a three-field contact form.
+
+```text
+Name: Deniz Kaya
+Email: deniz@example.com
+Company: Studio 57
+```
+
+1. Copy the three lines above. Open Pano with **⌥V** and choose **Panodan ekle** (import from clipboard). Pano turns each labeled line into a step.
+2. Name the card `Demo` and press **⌘Return** to save. Press **Esc** to close Pano.
+3. Click the first field in your form. Press **⌥V**, type `Demo`, then press **Return** to start the sequence.
+4. Paste with **⌘V**. When the progress indicator shows the next step, press **Tab** to move to the next field and paste again. Repeat for the company.
+
+**Want just the email?** Click the copy icon on the second row or press **⌘2** with the card selected.
+
+### Automatic or manual advance
+
+For automatic advance, enable Pano in **System Settings → Privacy & Security → Accessibility**. While a sequence is active, Pano listens for **⌘V** and **⌘⇧V** in other apps. It detects the shortcut even if the receiving app rejects the paste. Copying something else stops the sequence.
+
+Without permission, or when pasting from a context menu, press **⌥B** after each paste to prepare the next value. The menu bar lets you cancel the sequence or change the two global shortcuts.
+
+## Shortcuts
+
+| Action | Default |
+| --- | --- |
+| Show or hide Pano | ⌥V |
+| Find a card or step | Start typing or press ⌘F |
+| Browse cards | Arrow keys or scroll |
+| Start a card | Return |
+| Copy one step | ⌘1 through ⌘9 |
+| Create, import or edit a card | ⌘N, ⌘V or ⌘E in the card view |
+| Move between editor fields | Tab or ⇧Tab |
+| Save a card | ⌘Return |
+| Enter delete mode | ⌘Delete, then click the card to remove |
+| Undo the last deletion | ⌘Z within 8 seconds while Pano stays open |
+
+## Make it yours
+
+![Pano in the Jarvis theme with a three-step server card](build/Pano.png)
+
+Choose **Jarvis**, [**Minimal**](build/Minimal.png) or [**Kehribar** (Amber)](build/Kehribar.png). Use the **Saydamlık** slider in the upper right. Each theme remembers its background transparency from 0% to 100%. macOS **Reduce Transparency** takes precedence.
+
+Turn off **Otomatik kopyala** if you prefer to browse cards without changing your clipboard. This setting controls copying on selection, independently of automatic advance after pasting.
+
+## Privacy
+
+Pano saves cards in macOS Keychain. Mark a step **Gizli** (hidden) in the [editor](build/Kart.png) to mask its value and exclude it from search. Keep sensitive text out of visible titles and labels.
+
+Pano marks hidden values for local clipboard use and asks clipboard managers to skip them. Other apps may still read or retain clipboard contents. If Pano is running and the clipboard is unchanged, it clears a hidden value after 90 seconds.
+
+---
+
+If Pano saves you a few trips back to your notes, a **star** helps others find it. [Report a bug or suggest a workflow](https://github.com/kadiruysal57/Pano/issues) with sample data and your macOS version.
