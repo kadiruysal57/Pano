@@ -127,6 +127,17 @@ struct Interactions {
         defaults.set(nil, forKey: "theme")
         let model = AppModel()
         check(model.theme == .jarvis, "İlk açılışta Jarvis seçilmeli")
+        check(model.backgroundTransparency == 45, "Jarvis varsayılan saydamlığı")
+        model.backgroundTransparency = 75
+        model.theme = .minimal
+        check(model.backgroundTransparency == 17, "Minimal varsayılan saydamlığı")
+        model.backgroundTransparency = 108
+        let restored = AppModel()
+        check(restored.backgroundTransparency == 100, "Saydamlık üst sınırı ve kalıcılık")
+        restored.theme = .jarvis
+        check(restored.backgroundTransparency == 75, "Temaların ayrı saydamlık tercihleri")
+        restored.backgroundTransparency = -5
+        check(restored.backgroundTransparency == 0, "Saydamlık alt sınırı")
         let draft = Clip(title: "Taslak", steps: [Step(value: "Kaydedilmedi")])
         model.draft = draft
         for theme in [Theme.minimal, .amber, .jarvis] {

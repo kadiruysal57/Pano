@@ -104,6 +104,8 @@ struct IconControl: View {
 // MARK: - Arka plan
 
 private struct DesktopBlur: NSViewRepresentable {
+    let opacity: Double
+
     func makeNSView(context: Context) -> NSView {
         let container = NSView()
         let view = NSVisualEffectView()
@@ -111,25 +113,29 @@ private struct DesktopBlur: NSViewRepresentable {
         view.material = .sidebar
         view.state = .active
         // SwiftUI kapsayıcıyı yönetirken yalnızca cam katmanının yoğunluğunu azalt.
-        view.alphaValue = 0.55
+        view.alphaValue = opacity
         view.frame = container.bounds
         view.autoresizingMask = [.width, .height]
         container.addSubview(view)
         return container
     }
 
-    func updateNSView(_ view: NSView, context: Context) {}
+    func updateNSView(_ view: NSView, context: Context) {
+        view.subviews.first?.alphaValue = opacity
+    }
 }
 
 struct ConsoleBackground: View {
     @Environment(\.panoTheme) private var theme
     var tint: Color
     var deckVisible: Bool
+    let transparency: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
+    private var opacity: Double { reduceTransparency ? 1 : 1 - transparency / 100 }
+
     var body: some View {
-        let opacity = reduceTransparency ? 1.0 : 0.83
         Group {
             switch theme {
             case .jarvis: jarvis
@@ -146,12 +152,13 @@ struct ConsoleBackground: View {
             let diameter = min(proxy.size.width * 0.94, proxy.size.height * 0.84, 810)
             ZStack {
                 let navy = Color(red: 0.012, green: 0.029, blue: 0.062)
-                if reduceTransparency {
+                if opacity == 1 {
                     navy
                 } else {
-                    DesktopBlur()
+                    DesktopBlur(opacity: opacity)
                         .frame(width: proxy.size.width, height: proxy.size.height)
-                    LinearGradient(colors: [navy.opacity(0.44), navy.opacity(0.08), navy.opacity(0.08), navy.opacity(0.25)],
+                    let shade = pow(opacity, 3)
+                    LinearGradient(colors: [navy.opacity(opacity), navy.opacity(shade), navy.opacity(shade), navy.opacity(opacity * opacity)],
                                    startPoint: .top, endPoint: .bottom)
                 }
                 RadialGradient(colors: [tint.opacity(0.12), tint.opacity(0.035), .clear],

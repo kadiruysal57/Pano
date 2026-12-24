@@ -5,6 +5,8 @@ import SwiftUI
 enum Theme: String, CaseIterable {
     case jarvis, minimal, amber
 
+    var defaultTransparency: Double { self == .jarvis ? 45 : 17 }
+
     var name: String {
         switch self {
         case .jarvis: return "Jarvis"
@@ -63,6 +65,21 @@ final class AppModel: ObservableObject {
 
     @Published var theme = Theme(rawValue: UserDefaults.standard.object(forKey: "theme") as? String ?? "") ?? .jarvis {
         didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
+    }
+
+    @Published private var transparencyByTheme =
+        UserDefaults.standard.object(forKey: "backgroundTransparency") as? [String: Double] ?? [:]
+
+    var backgroundTransparency: Double {
+        get {
+            let value = transparencyByTheme[theme.rawValue] ?? theme.defaultTransparency
+            return value.isFinite ? min(100, max(0, value)) : theme.defaultTransparency
+        }
+        set {
+            guard newValue.isFinite else { return }
+            transparencyByTheme[theme.rawValue] = min(100, max(0, newValue.rounded()))
+            UserDefaults.standard.set(transparencyByTheme, forKey: "backgroundTransparency")
+        }
     }
 
     @Published var autoCopy = UserDefaults.standard.object(forKey: "autoCopy") as? Bool ?? true {

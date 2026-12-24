@@ -8,7 +8,8 @@ struct RootView: View {
         ZStack {
             if model.visible {
                 ConsoleBackground(tint: model.confirmDelete ? theme.danger : theme.accent,
-                                  deckVisible: model.recording == nil && model.draft == nil)
+                                  deckVisible: model.recording == nil && model.draft == nil,
+                                  transparency: model.backgroundTransparency)
                 Color.clear.contentShape(Rectangle())
                     .onTapGesture { if model.draft == nil { model.hide() } }
 
@@ -95,7 +96,7 @@ struct DeckView: View {
     }
 
     private func header(width: CGFloat) -> some View {
-        let compact = width < 940
+        let compact = width < 1270
         return HStack(spacing: 12) {
             HStack(spacing: compact ? 10 : 18) {
                 HStack(spacing: 10) {
@@ -118,7 +119,8 @@ struct DeckView: View {
             SearchBar(model: model)
                 .frame(width: compact ? 250 : 354)
 
-            HStack(spacing: compact ? 12 : 24) {
+            HStack(spacing: compact ? 8 : 16) {
+                TransparencyControl(value: $model.backgroundTransparency, width: width)
                 Toggle(isOn: $model.autoCopy) {
                     if !compact { Text("Otomatik kopyala") }
                     else { Image(systemName: "doc.on.doc") }
@@ -214,6 +216,39 @@ struct DeckView: View {
         }
         .padding(32)
         .consolePanel()
+    }
+}
+
+private struct TransparencyControl: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduced
+    @Environment(\.panoTheme) private var theme
+    @Binding var value: Double
+    let width: CGFloat
+
+    var body: some View {
+        HStack(spacing: 7) {
+            if width >= 1360 {
+                Text("Saydamlık").fixedSize()
+            } else {
+                Image(systemName: "square.on.square")
+            }
+            Slider(value: reduced ? .constant(0) : $value, in: 0...100)
+                .controlSize(.small)
+                .frame(width: width < 940 ? 62 : 82)
+                .accessibilityLabel("Arka plan saydamlığı")
+                .accessibilityValue("%\(Int(value))")
+            Text("%\(reduced ? 0 : Int(value))")
+                .monospacedDigit()
+                .frame(width: 38, alignment: .trailing)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundColor(theme.text)
+        .padding(.horizontal, 9)
+        .frame(height: 34)
+        .background(theme.panel, in: RoundedRectangle(cornerRadius: 10))
+        .fixedSize()
+        .disabled(reduced)
+        .help(reduced ? "macOS’te Saydamlığı azalt açık" : "Arka plan saydamlığı · \(theme.name)")
     }
 }
 
