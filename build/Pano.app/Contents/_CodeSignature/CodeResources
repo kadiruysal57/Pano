@@ -3,9 +3,33 @@
 <plist version="1.0">
 <dict>
 	<key>files</key>
-	<dict/>
+	<dict>
+		<key>Resources/LICENSE</key>
+		<data>
+		3y4CEVC6waCJ2uBOIB1aYNJ8OBo=
+		</data>
+		<key>Resources/Pano.icns</key>
+		<data>
+		zCfu5CifN9byE5mh9Defk1jQ0j8=
+		</data>
+	</dict>
 	<key>files2</key>
-	<dict/>
+	<dict>
+		<key>Resources/LICENSE</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			R5MCpXp818IRGLKTJ5ZXdauMvYiIfbnelfBsABQ1feg=
+			</data>
+		</dict>
+		<key>Resources/Pano.icns</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			v4AWzNLsGKfAy35BgdQm9pYr40BEUcN27BZvppsz9U0=
+			</data>
+		</dict>
+	</dict>
 	<key>rules</key>
 	<dict>
 		<key>^Resources/</key>

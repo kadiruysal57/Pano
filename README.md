@@ -1,3 +1,5 @@
+<img src="Resources/Pano.png" width="112" alt="Pano">
+
 # Pano
 
 [![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.0.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg)
@@ -122,3 +124,7 @@ Açık taslağını kaydet. Git ile kurduysan proje klasöründe `git pull --ff-
 Değişikliklerini `bash Tests/check.sh` ile sınayabilirsin. Testler gerçek pano ve Anahtar Zinciri yerine bellekte örnek veriler kullanır.
 
 Pano işini kolaylaştırdıysa projeye **★ Star** vererek başkalarının da keşfetmesine yardımcı olabilirsin. [Hata bildir veya yeni bir kullanım fikri paylaş](https://github.com/kadiruysal57/Pano/issues). Örneklerinde gerçek parolalarını veya kişisel bilgilerini kullanma.
+
+## Lisans
+
+Pano’yu kişisel amaçlarla ve işinde ücretsiz kullanabilir, geliştirebilir ve projeye katkı sunabilirsin. Kurulum, yedekleme ve geliştirme için gerekli kopyalara izin verilir. Yazılı izin olmadan Pano’yu veya değiştirilmiş sürümlerini satamaz ya da yeniden dağıtamazsın. Ayrıntılar için [Pano Kullanım ve Geliştirme Lisansı](LICENSE) metnini incele.

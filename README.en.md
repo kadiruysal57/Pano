@@ -1,3 +1,5 @@
+<img src="Resources/Pano.png" width="112" alt="Pano">
+
 # Pano
 
 [![Download for macOS](https://img.shields.io/badge/Download%20for%20macOS-v1.0.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg)
@@ -97,3 +99,7 @@ Pano marks hidden values for local clipboard use and asks clipboard managers to 
 ---
 
 If Pano saves you a few trips back to your notes, a **star** helps others find it. [Report a bug or suggest a workflow](https://github.com/kadiruysal57/Pano/issues) with sample data and your macOS version.
+
+## License
+
+You may use Pano for free at home and at work, modify it, and contribute to the project. Copies needed for installation, backups and development are permitted. Selling or redistributing Pano or modified versions requires prior written permission. See the [Pano Use and Development License](LICENSE) in Turkish for the full terms.

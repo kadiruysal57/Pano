@@ -22,12 +22,34 @@ KIMLIK="com.pano.app"
 GECICI="$(mktemp -d)"
 trap 'rm -rf "$GECICI"' EXIT
 APP="$GECICI/Pano.app"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp LICENSE "$APP/Contents/Resources/"
+ICONSET="$GECICI/Pano.iconset"
+mkdir "$ICONSET"
+for size in 16 32 128 256 512; do
+  for scale in 1 2; do
+    pixels=$((size * scale))
+    suffix=""
+    if [ "$scale" = 2 ]; then suffix="@2x"; fi
+    sips -z "$pixels" "$pixels" Resources/Pano.png \
+      --out "$ICONSET/icon_${size}x${size}${suffix}.png" >/dev/null
+  done
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Pano.icns"
 
 echo "Derleniyor..."
-xcrun swiftc -O -swift-version 5 -parse-as-library \
-  -target "$(uname -m)-apple-macos13.0" \
-  Sources/*.swift -o "$APP/Contents/MacOS/Pano"
+derle() {
+  xcrun swiftc -O -swift-version 5 -parse-as-library \
+    -target "$1-apple-macos13.0" \
+    Sources/*.swift -o "$2"
+}
+if [ "${1:-}" = "--build" ]; then
+  derle arm64 "$GECICI/arm64"
+  derle x86_64 "$GECICI/x86_64"
+  lipo -create "$GECICI/arm64" "$GECICI/x86_64" -output "$APP/Contents/MacOS/Pano"
+else
+  derle "$(uname -m)" "$APP/Contents/MacOS/Pano"
+fi
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,9 +61,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>tr</string><string>en</string></array>
   <key>CFBundleExecutable</key><string>Pano</string>
+  <key>CFBundleIconFile</key><string>Pano.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.0.1</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
@@ -50,6 +73,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 codesign --force --sign - "$APP"
+
+codesign --verify --strict "$APP"
+if [ "${1:-}" = "--build" ]; then
+  mkdir -p build
+  rm -rf build/Pano.app
+  cp -R "$APP" build/
+  exit 0
+fi
 
 HEDEF="/Applications"
 [ -w "$HEDEF" ] || { HEDEF="$HOME/Applications"; mkdir -p "$HEDEF"; }

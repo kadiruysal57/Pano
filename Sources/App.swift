@@ -175,8 +175,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func buildStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(
-            systemSymbolName: "square.stack.3d.up.fill", accessibilityDescription: "Pano")
+        // Şablon simgenin rengini macOS menü çubuğuna göre ayarlar.
+        let logo = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.setFill()
+            NSGraphicsContext.saveGraphicsState()
+            let tilt = NSAffineTransform()
+            tilt.translateX(by: 7, yBy: 9)
+            tilt.rotate(byDegrees: 16)
+            tilt.concat()
+            NSBezierPath(roundedRect: NSRect(x: -5, y: -7, width: 10, height: 14),
+                         xRadius: 2, yRadius: 2).fill()
+            NSGraphicsContext.restoreGraphicsState()
+
+            let card = NSBezierPath(roundedRect: NSRect(x: 5, y: 1, width: 12, height: 15),
+                                    xRadius: 2, yRadius: 2)
+            NSGraphicsContext.current?.compositingOperation = .clear
+            card.lineWidth = 2
+            card.stroke()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            card.fill()
+            let letter = NSAttributedString(string: "P", attributes: [
+                .font: NSFont.systemFont(ofSize: 12, weight: .heavy)
+            ])
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            letter.draw(at: NSPoint(x: 11 - letter.size().width / 2, y: 8.5 - letter.size().height / 2))
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            return true
+        }
+        logo.isTemplate = true
+        logo.accessibilityDescription = "Pano"
+        item.button?.image = logo
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
