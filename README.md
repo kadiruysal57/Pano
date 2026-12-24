@@ -2,7 +2,7 @@
 
 # Pano
 
-[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.0.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg)
+[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.0.1-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.1/Pano-1.0.1.dmg)
 
 **Türkçe** · [English](README.en.md) · [Kurulum](#kurulum) · [İlk kartın](#ilk-kartın) · [Kısayollar](#kısayollar) · [Temalar](#temalar)
 
@@ -22,7 +22,7 @@
 
 ### Terminal kullanmadan
 
-macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
+macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.0.1/Pano-1.0.1.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
 
 ### Homebrew
 

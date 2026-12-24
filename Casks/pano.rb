@@ -1,6 +1,6 @@
 cask "pano" do
-  version "1.0.0"
-  sha256 "4a97742772ede0adc9ff7bd9a66b8bca34da08cba767ecb49db6b65a8b54bb58"
+  version "1.0.1"
+  sha256 "18860e46806131584d2035876d37b7ba5f657ba69431d3554052cfd057fa9b31"
 
   url "https://github.com/kadiruysal57/Pano/releases/download/v#{version}/Pano-#{version}.dmg"
   name "Pano"

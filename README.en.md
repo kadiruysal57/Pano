@@ -2,7 +2,7 @@
 
 # Pano
 
-[![Download for macOS](https://img.shields.io/badge/Download%20for%20macOS-v1.0.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg)
+[![Download for macOS](https://img.shields.io/badge/Download%20for%20macOS-v1.0.1-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.1/Pano-1.0.1.dmg)
 
 [🇹🇷 Türkçe](README.md) · **English** · [Install](#install) · [Try a card](#try-a-card) · [Shortcuts](#shortcuts)
 
@@ -14,7 +14,7 @@
 
 ### Install without Terminal
 
-On macOS 13 or later (Intel or Apple Silicon), [download the DMG](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg), open it and drag **Pano** to **Applications**. Launch Pano from Applications and press **⌥V** to get started.
+On macOS 13 or later (Intel or Apple Silicon), [download the DMG](https://github.com/kadiruysal57/Pano/releases/download/v1.0.1/Pano-1.0.1.dmg), open it and drag **Pano** to **Applications**. Launch Pano from Applications and press **⌥V** to get started.
 
 This build is ad hoc signed. It has no Developer ID signature or Apple notarization, so macOS may block the first launch. Review [Apple’s security guidance](https://support.apple.com/en-us/102445) before proceeding.
 
