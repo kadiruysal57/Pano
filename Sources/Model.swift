@@ -1,0 +1,673 @@
+import AppKit
+import Combine
+import SwiftUI
+
+enum Theme: String, CaseIterable {
+    case jarvis, minimal, amber
+
+    var name: String {
+        switch self {
+        case .jarvis: return "Jarvis"
+        case .minimal: return "Minimal"
+        case .amber: return "Kehribar"
+        }
+    }
+}
+
+struct CopyQueue {
+    let id = UUID()
+    var title: String
+    var steps: [Step]
+    var index: Int
+    var changeCount: Int
+}
+
+struct HUDState: Equatable {
+    var title: String
+    var label: String
+    var index: Int
+    var count: Int
+    var hint: String
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var clips: [Clip] = []
+    @Published var position: CGFloat = 0
+    @Published var query = ""
+    @Published var editingSearch = false
+    let editorTab = PassthroughSubject<Bool, Never>()
+    @Published var draft: Clip?
+    @Published var confirmDelete = false
+    @Published var visible = false
+    @Published var copiedID: UUID?
+    @Published var recording: HotKeySlot?
+    @Published var notice: String?
+    @Published var hud: HUDState?
+    @Published private(set) var deleted: (clip: Clip, index: Int)?
+
+    weak var shell: AppDelegate?
+
+    private var queue: CopyQueue?
+    private var canSave = true
+    private var clipboardAtOpen: String?
+    private let watcher = PasteWatcher()
+    private var settleTask: Task<Void, Never>?
+    private var navigationOrigin: UUID?
+    private var undoTask: Task<Void, Never>?
+    private var queueTask: Task<Void, Never>?
+    private var nextShortcutAvailable = false
+    private var advanceTask: Task<Void, Never>?
+    private var expiryTask: Task<Void, Never>?
+    private var hudTask: Task<Void, Never>?
+
+    @Published var theme = Theme(rawValue: UserDefaults.standard.object(forKey: "theme") as? String ?? "") ?? .jarvis {
+        didSet { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
+    }
+
+    @Published var autoCopy = UserDefaults.standard.object(forKey: "autoCopy") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(autoCopy, forKey: "autoCopy")
+            if !autoCopy { navigationOrigin = nil }
+        }
+    }
+
+    var filtered: [Clip] {
+        if query.isEmpty { return clips }
+        return clips.filter { clip in
+            if clip.title.localizedCaseInsensitiveContains(query) { return true }
+            return clip.steps.contains { step in
+                step.label.localizedCaseInsensitiveContains(query)
+                    || (!step.secret && step.value.localizedCaseInsensitiveContains(query))
+            }
+        }
+    }
+
+    var focusIndex: Int {
+        let last = max(filtered.count - 1, 0)
+        return min(max(Int(position.rounded()), 0), last)
+    }
+
+    var focused: Clip? {
+        let list = filtered
+        return list.indices.contains(focusIndex) ? list[focusIndex] : nil
+    }
+
+    var queueActive: Bool { queue != nil }
+
+    // MARK: Yükleme ve kayıt
+
+    func load() {
+        switch Vault.load() {
+        case .ok(let saved):
+            clips = saved
+        case .empty:
+            clips = [Clip(title: "Örnek sunucu", steps: [
+                Step(label: "Host", value: "192.0.2.10"),
+                Step(label: "Kullanıcı", value: "root"),
+                Step(label: "Şifre", value: "ornek-sifre", secret: true),
+            ])]
+        case .failed(let reason):
+            // Var olan kayıt okunamadıysa üstüne asla yazma.
+            canSave = false
+            notice = "Anahtar Zinciri açılamadı, değişiklikler kaydedilmeyecek: \(reason)"
+        }
+    }
+
+    private func persist() {
+        guard canSave else { return }
+        if let error = Vault.save(clips) {
+            notice = "Kaydedilemedi: \(error)"
+        } else {
+            notice = nil
+        }
+    }
+
+    // MARK: Aç / kapat
+
+    func toggle() {
+        if visible { hide() } else { show() }
+    }
+
+    func show() {
+        guard !visible else { return }
+        clipboardAtOpen = Clipboard.text
+        query = ""
+        confirmDelete = false
+        copiedID = nil
+        position = CGFloat(focusIndex)
+        visible = true
+        shell?.presentOverlay()
+        shell?.refreshHUD()
+    }
+
+    func hide() {
+        guard visible else { return }
+        stopNavigation()
+        editingSearch = false
+        clearUndo()
+        recording = nil
+        confirmDelete = false
+        // Taslak bilerek durur: başka uygulamadan metin alıp dönebilirsin.
+        // Arama silinirken seçili kart aynı kalsın.
+        let current = focused?.id
+        query = ""
+        if let current = current, let i = clips.firstIndex(where: { $0.id == current }) {
+            position = CGFloat(i)
+        }
+        visible = false
+        shell?.dismissOverlay()
+        shell?.refreshHUD()
+        // İlk çok adımlı kopyalamada izni bir kez sor.
+        if copiedID != nil, queueActive, !PasteWatcher.trusted, !UserDefaults.standard.bool(forKey: "askedAccess") {
+            UserDefaults.standard.set(true, forKey: "askedAccess")
+            PasteWatcher.askPermission()
+        }
+    }
+
+    // MARK: Kaydırma
+
+    func scroll(_ event: NSEvent) {
+        let count = filtered.count
+        guard count > 1 else { return }
+        let dx = event.scrollingDeltaX
+        let dy = event.scrollingDeltaY
+        let delta = abs(dx) >= abs(dy) ? dx : dy
+        guard delta != 0 else { return }
+
+        if !event.hasPreciseScrollingDeltas {
+            move(delta < 0 ? 1 : -1)
+            return
+        }
+        let before = focusIndex
+        beginNavigation()
+        let upper = CGFloat(count - 1) + 0.3
+        position = min(max(position - delta / 180, -0.3), upper)
+        focusChanged(from: before)
+        scheduleSettle(after: 0.14)
+    }
+
+    func move(_ step: Int) {
+        let count = filtered.count
+        guard count > 0 else { return }
+        go(to: min(max(focusIndex + step, 0), count - 1))
+    }
+
+    func go(to index: Int) {
+        let before = focusIndex
+        guard before != index || position != CGFloat(index) else { return }
+        beginNavigation()
+        withAnimation(slide) {
+            position = CGFloat(index)
+        }
+        focusChanged(from: before)
+        scheduleSettle(after: 0.1)
+    }
+
+    private var slide: Animation? {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86)
+    }
+
+    // Yalnızca gerçekten farklı bir karta geçildiğinde otomatik kopyala.
+    private func beginNavigation() {
+        if autoCopy && !confirmDelete && navigationOrigin == nil { navigationOrigin = focused?.id }
+    }
+
+    private func stopNavigation() {
+        settleTask?.cancel()
+        navigationOrigin = nil
+        position = CGFloat(focusIndex)
+    }
+
+    private func focusChanged(from before: Int) {
+        guard before != focusIndex else { return }
+        copiedID = nil
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+    }
+
+    private func scheduleSettle(after delay: Double) {
+        settleTask?.cancel()
+        settleTask = Task { @MainActor [weak self] in
+            await AppModel.wait(delay)
+            guard let self = self, !Task.isCancelled else { return }
+            withAnimation(self.slide) {
+                self.position = CGFloat(self.focusIndex)
+            }
+            await AppModel.wait(0.22)
+            guard !Task.isCancelled else { return }
+            defer { self.navigationOrigin = nil }
+            guard let origin = self.navigationOrigin, self.visible, self.autoCopy,
+                  !self.confirmDelete, self.draft == nil, self.recording == nil,
+                  let clip = self.focused, clip.id != origin else { return }
+            self.copy(clip)
+        }
+    }
+
+    // MARK: Kopyalama ve sıra
+
+    func copyAndClose(_ clip: Clip) {
+        copy(clip)
+        hide()
+    }
+
+    func copyOnly(_ step: Step, of clip: Clip) {
+        guard !confirmDelete else { return }
+        startQueue(CopyQueue(title: clip.title, steps: [step], index: 0, changeCount: 0))
+        hide()
+    }
+
+    private func copy(_ clip: Clip) {
+        let steps = clip.steps.filter { !$0.value.isEmpty }
+        guard !steps.isEmpty else { return }
+        startQueue(CopyQueue(title: clip.title, steps: steps, index: 0, changeCount: 0))
+        withAnimation(.easeOut(duration: 0.2)) { copiedID = clip.id }
+    }
+
+    private func startQueue(_ new: CopyQueue) {
+        endQueue()
+        queue = new
+        if new.steps.count > 1 {
+            nextShortcutAvailable = HotKeyCenter.shared.register(.next, HotKeySlot.next.saved)
+            refreshPasteWatcher(for: new.id)
+            // İzin sonradan verilirse mevcut adımı tekrar kopyalamadan izlemeye başla.
+            queueTask = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    await AppModel.wait(0.6)
+                    guard !Task.isCancelled, let self, let current = self.queue else { return }
+                    guard Clipboard.changeCount == current.changeCount else {
+                        self.cancelQueue()
+                        return
+                    }
+                    let wasRunning = self.watcher.isRunning
+                    self.refreshPasteWatcher(for: current.id)
+                    if wasRunning != self.watcher.isRunning { self.showStep(current) }
+                }
+            }
+        }
+        loadCurrentStep()
+    }
+
+    private func refreshPasteWatcher(for id: UUID) {
+        guard PasteWatcher.trusted else {
+            if watcher.isRunning { watcher.stop() }
+            return
+        }
+        guard !watcher.isRunning else { return }
+        watcher.start { [weak self] in
+            guard let self, self.queue?.id == id else { return }
+            self.pasted()
+        }
+    }
+
+    private func loadCurrentStep() {
+        guard var current = queue else { return }
+        let step = current.steps[current.index]
+        current.changeCount = Clipboard.write(step)
+        queue = current
+        showStep(current)
+        scheduleExpiry(changeCount: current.changeCount, secret: step.secret)
+        if current.index == current.steps.count - 1 {
+            endQueue()
+            hideHUD(after: 2.2)
+        }
+    }
+
+    private func showStep(_ current: CopyQueue) {
+        let step = current.steps[current.index]
+        let count = current.steps.count
+        let hint: String
+        if current.index == count - 1 {
+            hint = count > 1 ? "Son adım hazır · ⌘V ile yapıştır" : "Panoda hazır"
+        } else if watcher.isRunning {
+            hint = "⌘V ile yapıştır · \(current.index + 2). adım otomatik gelir"
+        } else if nextShortcutAvailable {
+            hint = "Sonraki için \(HotKeySlot.next.saved.label) · Erişilebilirlik izni gerekli"
+        } else {
+            hint = "Pano’ya Erişilebilirlik izni ver"
+        }
+        let label = step.label.isEmpty ? (count > 1 ? "\(current.index + 1). adım" : "Kopyalandı") : step.label
+        setHUD(HUDState(title: current.title, label: label, index: current.index, count: count, hint: hint))
+    }
+
+    private func pasted() {
+        guard let current = queue, advanceTask == nil else { return }
+        guard Clipboard.changeCount == current.changeCount else {
+            // Araya başka bir kopyalama girmiş; onun üstüne yazma.
+            cancelQueue()
+            return
+        }
+        advanceTask = Task { @MainActor [weak self] in
+            // Hedef uygulama panoyu okusun diye kısa bekleme.
+            await AppModel.wait(0.16)
+            guard let self = self, !Task.isCancelled else { return }
+            self.advanceTask = nil
+            self.advance()
+        }
+    }
+
+    func advance() {
+        advanceTask?.cancel()
+        advanceTask = nil
+        guard var current = queue, current.index + 1 < current.steps.count else { return }
+        // Bekleme sırasında başka bir uygulama panoyu değiştirmiş olabilir.
+        guard Clipboard.changeCount == current.changeCount else {
+            cancelQueue()
+            return
+        }
+        current.index += 1
+        queue = current
+        loadCurrentStep()
+    }
+
+    func cancelQueue() {
+        endQueue()
+        setHUD(nil)
+    }
+
+    private func endQueue() {
+        queueTask?.cancel()
+        queueTask = nil
+        advanceTask?.cancel()
+        advanceTask = nil
+        watcher.stop()
+        HotKeyCenter.shared.unregister(.next)
+        queue = nil
+    }
+
+    /// Gizli değer 90 saniye sonra panodan silinir; bekleyen sıra da kapanır.
+    private func scheduleExpiry(changeCount: Int, secret: Bool) {
+        expiryTask?.cancel()
+        expiryTask = Task { @MainActor [weak self] in
+            await AppModel.wait(secret ? 90 : 300)
+            guard let self = self, !Task.isCancelled else { return }
+            if secret, Clipboard.changeCount == changeCount { Clipboard.clear() }
+            if self.queue != nil { self.cancelQueue() }
+        }
+    }
+
+    private func setHUD(_ state: HUDState?) {
+        hudTask?.cancel()
+        hud = state
+        shell?.refreshHUD()
+    }
+
+    private func hideHUD(after delay: Double) {
+        hudTask?.cancel()
+        hudTask = Task { @MainActor [weak self] in
+            await AppModel.wait(delay)
+            guard let self = self, !Task.isCancelled else { return }
+            self.setHUD(nil)
+        }
+    }
+
+    // MARK: Ekle / düzenle / sil / sırala
+
+    func newClip(fromClipboard: Bool) {
+        stopNavigation()
+        editingSearch = false
+        confirmDelete = false
+        var clip = Clip()
+        if fromClipboard, let text = clipboardAtOpen, !text.isEmpty {
+            clip.steps = Parser.smart(text)
+        }
+        draft = clip
+    }
+
+    func edit() {
+        stopNavigation()
+        editingSearch = false
+        confirmDelete = false
+        draft = focused
+    }
+
+    func cancelEdit() { draft = nil }
+
+    func saveDraft() {
+        guard var clip = draft else { return }
+        clip.steps = clip.steps.compactMap { step in
+            var step = step
+            // Tek satırlık değerde kazara kalan satır sonunu at; SSH key gibi çok satırlıya dokunma.
+            let trimmed = step.value.trimmingCharacters(in: .newlines)
+            if !trimmed.contains("\n") { step.value = trimmed }
+            step.label = step.label.trimmingCharacters(in: .whitespacesAndNewlines)
+            return step.value.isEmpty ? nil : step
+        }
+        guard !clip.steps.isEmpty else {
+            notice = "En az bir adımın değeri dolu olmalı"
+            return
+        }
+        clip.title = clip.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if clip.title.isEmpty {
+            let label = clip.steps[0].label
+            clip.title = label.isEmpty ? "Adsız kart" : label
+        }
+        query = ""
+        if let i = clips.firstIndex(where: { $0.id == clip.id }) {
+            clips[i] = clip
+            position = CGFloat(i)
+        } else {
+            clips.append(clip)
+            position = CGFloat(clips.count - 1)
+        }
+        draft = nil
+        copiedID = nil
+        persist()
+    }
+
+    func tapCard(_ clip: Clip) {
+        guard let index = filtered.firstIndex(where: { $0.id == clip.id }) else { return }
+        if confirmDelete {
+            deleteCard(clip)
+        } else if index == focusIndex {
+            copyAndClose(clip)
+        } else {
+            go(to: index)
+        }
+    }
+
+    func requestDelete() {
+        guard let clip = focused else { return }
+        stopNavigation()
+        editingSearch = false
+        guard confirmDelete else {
+            confirmDelete = true
+            return
+        }
+        deleteCard(clip)
+    }
+
+    private func deleteCard(_ clip: Clip) {
+        guard let index = clips.firstIndex(where: { $0.id == clip.id }) else { return }
+        stopNavigation()
+        clearUndo()
+        deleted = (clip, index)
+        undoTask = Task { @MainActor [weak self] in
+            await AppModel.wait(8)
+            if !Task.isCancelled { self?.clearUndo() }
+        }
+        confirmDelete = false
+        let current = focused?.id
+        if copiedID == clip.id { copiedID = nil }
+        withAnimation(slide) {
+            clips.remove(at: index)
+            position = CGFloat(filtered.firstIndex { $0.id == current } ?? focusIndex)
+        }
+        persist()
+    }
+
+    private func clearUndo() {
+        undoTask?.cancel()
+        deleted = nil
+    }
+
+    func undoDelete() {
+        guard let deleted = deleted else { return }
+        clearUndo()
+        stopNavigation()
+        confirmDelete = false
+        withAnimation(slide) {
+            clips.insert(deleted.clip, at: min(deleted.index, clips.count))
+            if !filtered.contains(where: { $0.id == deleted.clip.id }) { query = "" }
+            position = CGFloat(filtered.firstIndex { $0.id == deleted.clip.id } ?? 0)
+        }
+        persist()
+    }
+
+    func reorder(_ step: Int) {
+        guard query.isEmpty, !confirmDelete else { return }
+        let from = focusIndex
+        let to = from + step
+        guard clips.indices.contains(from), clips.indices.contains(to) else { return }
+        stopNavigation()
+        withAnimation(slide) {
+            clips.swapAt(from, to)
+            position = CGFloat(to)
+        }
+        persist()
+    }
+
+    /// Düzenleyici kartı silinen bir adıma erişirse çökmesin diye kimlikle bağlanır.
+    func binding(for id: UUID) -> Binding<Step> {
+        Binding(
+            get: { self.draft?.steps.first(where: { $0.id == id }) ?? Step() },
+            set: { value in
+                if let i = self.draft?.steps.firstIndex(where: { $0.id == id }) {
+                    self.draft?.steps[i] = value
+                }
+            })
+    }
+
+    func splitStep(_ id: UUID) {
+        guard let i = draft?.steps.firstIndex(where: { $0.id == id }),
+              let step = draft?.steps[i] else { return }
+        var parts = Parser.split(step.value)
+        if step.secret {
+            for j in parts.indices { parts[j].secret = true }
+        }
+        draft?.steps.replaceSubrange(i...i, with: parts)
+    }
+
+    // MARK: Klavye (true: tuş burada tüketildi)
+
+    func handleKey(_ event: NSEvent) -> Bool {
+        if let slot = recording { return record(event, slot) }
+
+        let flags = event.modifierFlags
+        let cmd = flags.contains(.command)
+        let code = event.keyCode
+
+        if draft != nil {
+            if code == 48 && flags.intersection([.command, .option, .control]).isEmpty {
+                editorTab.send(flags.contains(.shift))
+                return true
+            }
+            if code == 53 { cancelEdit(); return true }
+            if cmd && (code == 36 || code == 76) { saveDraft(); return true }
+            return false
+        }
+
+        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        if cmd && key == "f" {
+            beginSearch()
+            return true
+        }
+        if editingSearch && ![53, 36, 76, 125, 126].contains(code) {
+            if !cmd || !["n", "e"].contains(key) { return false }
+        }
+        switch code {
+        case 53:
+            if confirmDelete { confirmDelete = false }
+            else if editingSearch { editingSearch = false; setQuery("") }
+            else if !query.isEmpty { setQuery("") }
+            else { hide() }
+            return true
+        case 123, 126:
+            if cmd { reorder(-1) } else { move(-1) }
+            return true
+        case 124, 125:
+            if cmd { reorder(1) } else { move(1) }
+            return true
+        case 36, 76:
+            guard !event.isARepeat else { return true }
+            if confirmDelete { requestDelete() }
+            else if let clip = focused { copyAndClose(clip) }
+            return true
+        case 51:
+            if cmd { if !event.isARepeat { requestDelete() } }
+            else if !query.isEmpty { setQuery(String(query.dropLast())) }
+            return true
+        default:
+            break
+        }
+
+        if cmd {
+            switch key {
+            case "z" where deleted != nil: undoDelete(); return true
+            case "n": newClip(fromClipboard: false); return true
+            case "v": newClip(fromClipboard: true); return true
+            case "e": edit(); return true
+            default: break
+            }
+            if let digit = Int(key), digit > 0, let clip = focused, digit <= clip.steps.count {
+                copyOnly(clip.steps[digit - 1], of: clip)
+                return true
+            }
+            return false
+        }
+
+        // Harf yazınca arama başlar.
+        guard !flags.contains(.control), let text = event.characters, !text.isEmpty else { return false }
+        let printable = text.unicodeScalars.allSatisfy { scalar in
+            scalar.value >= 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value)
+        }
+        guard printable else { return false }
+        if query.isEmpty && text == " " { return true }
+        setQuery(query + text)
+        return true
+    }
+
+    func beginSearch() {
+        stopNavigation()
+        confirmDelete = false
+        editingSearch = true
+    }
+
+    func setQuery(_ text: String) {
+        guard query != text else { return }
+        stopNavigation()
+        confirmDelete = false
+        copiedID = nil
+        query = text
+        position = 0
+    }
+
+    // MARK: Kısayol değiştirme
+
+    func startRecording(_ slot: HotKeySlot) {
+        show()
+        stopNavigation()
+        editingSearch = false
+        recording = slot
+    }
+
+    private func record(_ event: NSEvent, _ slot: HotKeySlot) -> Bool {
+        if event.keyCode == 53 { recording = nil; return true }
+        guard let key = HotKey.from(event) else { return true }
+        let other: HotKeySlot = slot == .open ? .next : .open
+        let taken = key.keyCode == other.saved.keyCode && key.modifiers == other.saved.modifiers
+        if !taken && HotKeyCenter.shared.register(slot, key) {
+            slot.store(key)
+            notice = "Yeni kısayol: \(key.label)"
+        } else {
+            notice = "\(key.label) kullanılamıyor, eski kısayol geçerli"
+            if slot == .open { _ = HotKeyCenter.shared.register(.open, slot.saved) }
+        }
+        if slot == .next && queue == nil { HotKeyCenter.shared.unregister(.next) }
+        recording = nil
+        return true
+    }
+
+    static func wait(_ seconds: Double) async {
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    }
+}

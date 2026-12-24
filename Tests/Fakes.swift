@@ -1,0 +1,64 @@
+import Foundation
+
+// Bu türler yalnızca test hedefinde bulunur. Hiçbir sistem servisine bağlanılmaz.
+enum Vault {
+    enum LoadResult { case ok([Clip]), empty, failed(String) }
+    static var saved: [Clip] = []
+    static func load() -> LoadResult { .ok(saved) }
+    static func save(_ clips: [Clip]) -> String? { saved = clips; return nil }
+}
+
+enum Clipboard {
+    static var text: String?
+    static var changeCount = 0
+    static func write(_ step: Step) -> Int {
+        text = step.value
+        changeCount += 1
+        return changeCount
+    }
+    static func clear() { text = nil; changeCount += 1 }
+}
+
+final class UserDefaults {
+    static let standard = UserDefaults()
+    private var values: [String: Any] = [:]
+    func set(_ value: Any?, forKey key: String) { values[key] = value }
+    func object(forKey key: String) -> Any? { values[key] }
+    func bool(forKey key: String) -> Bool { values[key] as? Bool ?? false }
+    func data(forKey key: String) -> Data? { values[key] as? Data }
+}
+
+struct HotKeyCenter {
+    static let shared = HotKeyCenter()
+    func register(_ slot: HotKeySlot, _ key: HotKey) -> Bool { true }
+    func unregister(_ slot: HotKeySlot) {}
+}
+
+@MainActor
+final class PasteWatcher {
+    static var trusted = false
+    private static weak var active: PasteWatcher?
+    private var callback: (@MainActor () -> Void)?
+    var isRunning: Bool { callback != nil }
+    static var monitoring: Bool { active?.isRunning == true }
+    static func askPermission() {}
+    static func simulatePaste() { active?.callback?() }
+
+    func start(_ onPaste: @escaping @MainActor () -> Void) {
+        stop()
+        guard Self.trusted else { return }
+        callback = onPaste
+        Self.active = self
+    }
+
+    func stop() {
+        if Self.active === self { Self.active = nil }
+        callback = nil
+    }
+}
+
+final class AppDelegate {
+    func presentOverlay() {}
+    func dismissOverlay() {}
+    func refreshHUD() {}
+}

@@ -1,0 +1,197 @@
+import AppKit
+
+@main @MainActor
+struct Interactions {
+    static func check(_ passed: Bool, _ message: String, line: Int = #line) {
+        guard passed else {
+            print("Interactions.swift:\(line) — \(message)")
+            exit(1)
+        }
+    }
+
+    static func key(_ code: UInt16, _ text: String, cmd: Bool = false, repeated: Bool = false) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: cmd ? .command : [],
+                         timestamp: 0, windowNumber: 0, context: nil, characters: text,
+                         charactersIgnoringModifiers: text, isARepeat: repeated, keyCode: code)!
+    }
+
+    static func main() async {
+        checkThemes()
+        let model = AppModel()
+        let a = Clip(title: "Sunucu", steps: [Step(value: "host")])
+        let b = Clip(title: "Hesap", steps: [Step(label: "Şifre", value: "gizli", secret: true)])
+        let c = Clip(title: "Sunucu", steps: [Step(value: "port")])
+        model.clips = [a, b, c]
+        model.position = 1
+        model.show()
+
+        let esc = key(53, "\u{1b}")
+        _ = model.handleKey(key(51, "\u{7f}", cmd: true))
+        _ = model.handleKey(key(51, "\u{7f}", cmd: true, repeated: true))
+        check(model.confirmDelete && model.clips == [a, b, c], "Tuş tekrarı kart silmemeli")
+        _ = model.handleKey(key(18, "1", cmd: true))
+        check(model.visible && model.confirmDelete && Clipboard.changeCount == 0,
+              "Silme sırasında ⌘1 kopyalamamalı")
+        _ = model.handleKey(esc)
+        check(model.visible && !model.confirmDelete, "Esc yalnızca silmeyi iptal etmeli")
+
+        model.requestDelete()
+        model.tapCard(a)
+        check(model.clips == [b, c] && Vault.saved == model.clips, "Tıklanan kart silinmeli")
+        check(!model.confirmDelete && model.focused == b, "Komşu silinince seçim korunmalı")
+        model.undoDelete()
+        check(model.clips == [a, b, c] && Vault.saved == model.clips, "Geri al sırayı korumalı")
+
+        _ = model.handleKey(key(3, "f", cmd: true))
+        check(model.editingSearch && !model.handleKey(key(9, "v", cmd: true)),
+              "Aramada ⌘V metin alanına bırakılmalı")
+        model.setQuery("gizli")
+        check(model.filtered.isEmpty, "Gizli değer aramada görünmemeli")
+        model.setQuery("host")
+        check(model.filtered == [a], "Görünür değere göre arama")
+        model.setQuery("Şifre")
+        check(model.filtered == [b], "Etikete göre arama")
+        model.setQuery("Sunucu")
+        check(model.filtered == [a, c], "Aynı başlıklı kartlar aranabilmeli")
+        model.requestDelete()
+        model.tapCard(c)
+        check(model.clips == [a, b] && model.focused == a, "Filtrede doğru kimlik silinmeli")
+
+        _ = model.handleKey(esc)
+        check(model.query.isEmpty && model.visible, "Esc aramayı temizlemeli")
+        model.requestDelete()
+        _ = model.handleKey(key(36, "\r", repeated: true))
+        check(model.clips == [a, b], "Enter tekrarı kart silmemeli")
+        _ = model.handleKey(key(36, "\r"))
+        check(model.clips == [b] && model.focused == b, "Enter seçili kartı silmeli")
+        model.requestDelete()
+        model.tapCard(b)
+        check(model.focused == nil && model.clips.isEmpty, "Son kartı silme")
+        check(model.visible && Clipboard.changeCount == 0, "Silme panoya yazmamalı")
+        _ = model.handleKey(key(6, "z", cmd: true))
+        check(model.clips == [b] && model.focused == b, "Son kartı geri alma")
+
+        model.newClip(fromClipboard: false)
+        model.saveDraft()
+        check(model.draft != nil && model.clips == [b], "Boş kart kaydedilmemeli")
+        let hidden = Step(value: "ilk\nikinci", secret: true)
+        model.draft?.title = "  Yeni  "
+        model.draft?.steps = [hidden]
+        model.splitStep(hidden.id)
+        _ = model.handleKey(key(36, "\r", cmd: true))
+        let steps = model.focused?.steps ?? []
+        check(model.draft == nil && model.focused?.title == "Yeni", "⌘↩ kartı kaydetmeli")
+        check(steps.map(\.value) == ["ilk", "ikinci"] && steps.allSatisfy(\.secret),
+              "Satırlara bölünce gizlilik korunmalı")
+        model.edit()
+        model.draft?.title = "İptal"
+        _ = model.handleKey(esc)
+        check(model.draft == nil && model.focused?.title == "Yeni", "Esc taslağı iptal etmeli")
+        _ = model.handleKey(key(19, "2", cmd: true))
+        check(Clipboard.text == "ikinci" && !model.visible, "Normal modda tek adım kopyalanmalı")
+        model.show()
+        _ = model.handleKey(key(36, "\r"))
+        check(Clipboard.text == "ilk" && model.queueActive, "Enter sırayı başlatmalı")
+        model.advance()
+        check(Clipboard.text == "ikinci" && !model.queueActive, "Son adımda sıra kapanmalı")
+
+        model.show()
+        let initialCount = Clipboard.changeCount
+        model.move(1)
+        model.move(-1)
+        model.move(1)
+        await AppModel.wait(0.5)
+        check(Clipboard.changeCount == initialCount, "Aynı karta dönünce otomatik kopyalanmamalı")
+        model.requestDelete()
+        model.move(-1)
+        _ = model.handleKey(esc)
+        await AppModel.wait(0.5)
+        check(Clipboard.changeCount == initialCount, "Silme modundaki geçiş sonradan kopyalamamalı")
+        model.move(1)
+        await AppModel.wait(0.5)
+        check(Clipboard.changeCount == initialCount + 1 && Clipboard.text == "ilk",
+              "Yeni karta geçince yalnızca ilk adım kopyalanmalı")
+        model.autoCopy = false
+        model.move(-1)
+        await AppModel.wait(0.5)
+        check(Clipboard.changeCount == initialCount + 1, "Ayar kapalıyken kart değişimi panoya yazmamalı")
+        model.cancelQueue()
+        await checkAutomaticQueue()
+        print("Pano etkileşim testleri geçti.")
+    }
+
+    static func checkThemes() {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: "theme")
+        defer { defaults.set(previous, forKey: "theme") }
+        defaults.set(nil, forKey: "theme")
+        let model = AppModel()
+        check(model.theme == .jarvis, "İlk açılışta Jarvis seçilmeli")
+        let draft = Clip(title: "Taslak", steps: [Step(value: "Kaydedilmedi")])
+        model.draft = draft
+        for theme in [Theme.minimal, .amber, .jarvis] {
+            model.theme = theme
+            check(model.draft == draft, "Tema değişince taslak korunmalı")
+            check(AppModel().theme == theme, "Yeniden açınca seçilen tema yüklenmeli")
+        }
+        defaults.set("unknown", forKey: "theme")
+        check(AppModel().theme == .jarvis, "Geçersiz tema ayarında Jarvis yüklenmeli")
+    }
+
+    static func checkAutomaticQueue() async {
+        let model = AppModel()
+        let card = Clip(title: "Bağlantı", steps: ["sunucu", "ad", "parola"].map { Step(value: $0) })
+        model.clips = [card]
+        func start() {
+            model.show()
+            model.copyAndClose(card)
+            check(!model.visible && model.queueActive && Clipboard.text == "sunucu",
+                  "Kartı kopyalayıp kapatınca ilk adım hazır olmalı")
+        }
+
+        PasteWatcher.trusted = true
+        start()
+        check(PasteWatcher.monitoring, "İzin varsa yapıştırma izlenmeli")
+        PasteWatcher.simulatePaste()
+        check(Clipboard.text == "sunucu", "Hedef uygulama ilk değeri okuyabilmeli")
+        await AppModel.wait(0.3)
+        check(Clipboard.text == "ad" && model.queueActive, "İlk ⌘V ikinci adımı hazırlamalı")
+        PasteWatcher.simulatePaste()
+        await AppModel.wait(0.3)
+        check(Clipboard.text == "parola" && !model.queueActive && !PasteWatcher.monitoring,
+              "İkinci ⌘V son adımı hazırlayıp izlemeyi durdurmalı")
+
+        start()
+        PasteWatcher.simulatePaste()
+        model.cancelQueue()
+        PasteWatcher.simulatePaste()
+        await AppModel.wait(0.3)
+        check(Clipboard.text == "sunucu" && !model.queueActive && !PasteWatcher.monitoring,
+              "İptalden sonra bekleyen veya yeni yapıştırma sırayı ilerletmemeli")
+
+        start()
+        PasteWatcher.simulatePaste()
+        _ = Clipboard.write(Step(value: "dışarıdan"))
+        await AppModel.wait(0.3)
+        check(Clipboard.text == "dışarıdan" && !model.queueActive && !PasteWatcher.monitoring,
+              "Yapıştırmadan sonra başka uygulamanın kopyaladığı değer korunmalı")
+
+        PasteWatcher.trusted = false
+        start()
+        check(!PasteWatcher.monitoring, "İzin verilmeden izleme başlamamalı")
+        PasteWatcher.trusted = true
+        await AppModel.wait(1)
+        check(PasteWatcher.monitoring, "Sonradan verilen izin mevcut sırada çalışmalı")
+        PasteWatcher.simulatePaste()
+        await AppModel.wait(0.3)
+        check(Clipboard.text == "ad", "İzin verildikten sonra ⌘V sırayı ilerletmeli")
+
+        model.show()
+        model.copyOnly(card.steps[0], of: card)
+        PasteWatcher.simulatePaste()
+        await AppModel.wait(0.3)
+        check(Clipboard.text == "sunucu" && !model.queueActive && !PasteWatcher.monitoring,
+              "Tek adım kopyalanınca önceki sıra durmalı ve yeni sıra başlamamalı")
+        PasteWatcher.trusted = false
+    }
+}

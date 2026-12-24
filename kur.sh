@@ -1,0 +1,67 @@
+#!/bin/bash
+# Pano'yu bu Mac'te derler, Uygulamalar klasörüne kurar ve açar.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if [ "$(uname)" != "Darwin" ]; then
+  echo "Bu betik yalnızca macOS'ta çalışır."
+  exit 1
+fi
+if [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 13 ]; then
+  echo "macOS 13 (Ventura) veya üstü gerekiyor."
+  exit 1
+fi
+if ! xcrun --find swiftc >/dev/null 2>&1; then
+  echo "Apple'ın derleyicisi eksik, kurulum penceresi açılıyor."
+  echo "Kurulum bitince bu komutu tekrar çalıştır."
+  xcode-select --install || true
+  exit 1
+fi
+
+KIMLIK="com.pano.app"
+GECICI="$(mktemp -d)"
+trap 'rm -rf "$GECICI"' EXIT
+APP="$GECICI/Pano.app"
+mkdir -p "$APP/Contents/MacOS"
+
+echo "Derleniyor..."
+xcrun swiftc -O -swift-version 5 -parse-as-library \
+  -target "$(uname -m)-apple-macos13.0" \
+  Sources/*.swift -o "$APP/Contents/MacOS/Pano"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>$KIMLIK</string>
+  <key>CFBundleName</key><string>Pano</string>
+  <key>CFBundleExecutable</key><string>Pano</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+PLIST
+
+codesign --force --sign - "$APP"
+
+HEDEF="/Applications"
+[ -w "$HEDEF" ] || { HEDEF="$HOME/Applications"; mkdir -p "$HEDEF"; }
+
+if pgrep -x Pano >/dev/null; then
+  pkill -x Pano || true
+  sleep 1
+fi
+# Yeniden derlenen uygulama eski izni kullanamaz; eski kaydı temizle ki yeniden sorabilsin.
+tccutil reset Accessibility "$KIMLIK" >/dev/null 2>&1 || true
+defaults delete "$KIMLIK" askedAccess >/dev/null 2>&1 || true
+
+rm -rf "$HEDEF/Pano.app"
+cp -R "$APP" "$HEDEF/Pano.app"
+open "$HEDEF/Pano.app"
+echo "Tamam. Pano kuruldu: $HEDEF/Pano.app"
+echo "Açma kısayolu: Option + V"
