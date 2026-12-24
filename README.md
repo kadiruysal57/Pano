@@ -1,5 +1,7 @@
 # Pano
 
+[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.0.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg)
+
 **Türkçe** · [English](README.en.md) · [Kurulum](#kurulum) · [İlk kartın](#ilk-kartın) · [Kısayollar](#kısayollar) · [Temalar](#temalar)
 
 **Bir kart seç, her ⌘V’de farklı bir değer yapıştır.** Pano, sık kullandığın metinleri kartlar halinde saklayan bir macOS menü çubuğu uygulaması. Ad, e-posta ve şirket bilgilerini bir kez kaydet. Bir form doldururken notlarına dönmeden **⌘V → Tab → ⌘V → Tab → ⌘V** ile üç alanı tamamla.
@@ -15,6 +17,24 @@
 - **Destek yanıtı yazarken** sık kullandığın çok satırlı metni tek adımda sakla. Kartın adını yazarak bul ve yapıştır.
 
 ## Kurulum
+
+### Terminal kullanmadan
+
+macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
+
+Bu sürüm yerel olarak imzalandı. Developer ID imzası ve Apple noter onayı olmadığı için macOS ilk açılışı engelleyebilir. Devam etmeden önce [Apple’ın güvenlik rehberini](https://support.apple.com/tr-tr/102445) incele.
+
+### Homebrew
+
+Bu depo kendi [Homebrew paketini](Casks/pano.rb) sunar. Paketi inceleyip güveniyorsan şu komutları çalıştır.
+
+```sh
+brew tap kadiruysal57/pano https://github.com/kadiruysal57/Pano.git
+brew trust --cask kadiruysal57/pano/pano
+brew install --cask kadiruysal57/pano/pano
+```
+
+### Kaynak koddan kurulum
 
 macOS 13 Ventura veya üzeri ve Apple Command Line Tools gerekir. Derleyici kurulu değilse Terminal’de `xcode-select --install` çalıştır ve kurulumun tamamlanmasını bekle.
 

@@ -7,7 +7,7 @@ cask "pano" do
   desc "Menu bar clipboard manager for sequential pasting"
   homepage "https://github.com/kadiruysal57/Pano"
 
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "Pano.app"
 end

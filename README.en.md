@@ -1,5 +1,7 @@
 # Pano
 
+[![Download for macOS](https://img.shields.io/badge/Download%20for%20macOS-v1.0.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg)
+
 [🇹🇷 Türkçe](README.md) · **English** · [Install](#install) · [Try a card](#try-a-card) · [Shortcuts](#shortcuts)
 
 **Copy once. Paste a different value into each field.** Pano is a native macOS menu bar app for text you reuse. Save a contact, a server profile or a support reply as a card. Pick it with **⌥V**, then paste each value in order without switching back to your notes.
@@ -7,6 +9,24 @@
 ![A single contact card fills three fields, one paste at a time](docs/pano.gif)
 
 ## Install
+
+### Install without Terminal
+
+On macOS 13 or later (Intel or Apple Silicon), [download the DMG](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg), open it and drag **Pano** to **Applications**. Launch Pano from Applications and press **⌥V** to get started.
+
+This build is ad hoc signed. It has no Developer ID signature or Apple notarization, so macOS may block the first launch. Review [Apple’s security guidance](https://support.apple.com/en-us/102445) before proceeding.
+
+### Homebrew
+
+This repository provides its own [Homebrew cask](Casks/pano.rb). Review it and run these commands if you trust it.
+
+```sh
+brew tap kadiruysal57/pano https://github.com/kadiruysal57/Pano.git
+brew trust --cask kadiruysal57/pano/pano
+brew install --cask kadiruysal57/pano/pano
+```
+
+### Build from source
 
 You need **macOS 13 Ventura or later** and Apple's Command Line Tools. If you don't have the tools, run `xcode-select --install` in Terminal and wait for installation to finish.
 
