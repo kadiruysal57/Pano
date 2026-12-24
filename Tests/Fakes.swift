@@ -41,12 +41,12 @@ final class PasteWatcher {
     private var callback: (@MainActor () -> Void)?
     var isRunning: Bool { callback != nil }
     static var monitoring: Bool { active?.isRunning == true }
-    static func askPermission() {}
+    static var failStart = false
     static func simulatePaste() { active?.callback?() }
 
     func start(_ onPaste: @escaping @MainActor () -> Void) {
         stop()
-        guard Self.trusted else { return }
+        guard Self.trusted, !Self.failStart else { return }
         callback = onPaste
         Self.active = self
     }

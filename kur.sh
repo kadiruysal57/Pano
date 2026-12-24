@@ -24,6 +24,11 @@ trap 'rm -rf "$GECICI"' EXIT
 APP="$GECICI/Pano.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp LICENSE "$APP/Contents/Resources/"
+source scripts/sparkle.sh
+sparkle_hazirla "$GECICI/sparkle"
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$GECICI/sparkle/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+cp "$GECICI/sparkle/LICENSE" "$APP/Contents/Resources/Sparkle-LICENSE"
 ICONSET="$GECICI/Pano.iconset"
 mkdir "$ICONSET"
 for size in 16 32 128 256 512; do
@@ -41,6 +46,7 @@ echo "Derleniyor..."
 derle() {
   xcrun swiftc -O -swift-version 5 -parse-as-library \
     -target "$1-apple-macos13.0" \
+    -F "$APP/Contents/Frameworks" -framework Sparkle -Xlinker -rpath -Xlinker '@executable_path/../Frameworks' \
     Sources/*.swift -o "$2"
 }
 if [ "${1:-}" = "--build" ]; then
@@ -63,8 +69,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Pano</string>
   <key>CFBundleIconFile</key><string>Pano.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.1</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>1.1.0</string>
+  <key>CFBundleVersion</key><string>6</string>
+  <key>SUFeedURL</key><string>https://github.com/kadiruysal57/Pano/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>5w79lJowWMC3wvV0jPG7bL3wDKds0ZG+fs+svAnF3JQ=</string>
+  <key>SURequireSignedFeed</key><true/>
+  <key>SUVerifyUpdateBeforeExtraction</key><true/>
+  <key>SUEnableAutomaticChecks</key><false/>
+  <key>SUAllowsAutomaticUpdates</key><false/>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
@@ -76,9 +88,16 @@ codesign --force --sign - "$APP"
 
 codesign --verify --strict "$APP"
 if [ "${1:-}" = "--build" ]; then
-  mkdir -p build
-  rm -rf build/Pano.app
-  cp -R "$APP" build/
+  output="${2:-build}"
+  mkdir -p "$output"
+  if [ -e "$output/Pano.app" ]; then
+    if pgrep -fx "$PWD/$output/Pano.app/Contents/MacOS/Pano" >/dev/null; then
+      echo "Önce çalışan derlemeden çık veya başka bir çıktı klasörü seç."
+      exit 1
+    fi
+    mv "$output/Pano.app" "$GECICI/previous.app"
+  fi
+  cp -R "$APP" "$output/"
   exit 0
 fi
 
@@ -89,10 +108,6 @@ if pgrep -x Pano >/dev/null; then
   pkill -x Pano || true
   sleep 1
 fi
-# Yeniden derlenen uygulama eski izni kullanamaz; eski kaydı temizle ki yeniden sorabilsin.
-tccutil reset Accessibility "$KIMLIK" >/dev/null 2>&1 || true
-defaults delete "$KIMLIK" askedAccess >/dev/null 2>&1 || true
-
 rm -rf "$HEDEF/Pano.app"
 cp -R "$APP" "$HEDEF/Pano.app"
 open "$HEDEF/Pano.app"

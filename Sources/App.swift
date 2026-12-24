@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import ServiceManagement
 import SwiftUI
 
@@ -9,6 +10,20 @@ enum PanoMain {
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        // Aynı kimliğe sahip başka bir kopya kısayolları ve panoyu paylaşmasın.
+        if let id = Bundle.main.bundleIdentifier,
+           let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: {
+               !$0.isTerminated && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
+           }) {
+            let ui = AppLanguage(rawValue: UserDefaults.standard.string(forKey: "language") ?? "")?.resolved() ?? AppLanguage.system.resolved()
+            let alert = NSAlert()
+            alert.messageText = ui("Pano zaten çalışıyor", "Pano is already running")
+            let path = other.bundleURL?.path ?? "Pano"
+            alert.informativeText = ui("Açık kopya: \(path)\nBu sürümü açmak için önce menü çubuğundan çalışan Pano’dan çık.",
+                                       "Running copy: \(path)\nQuit Pano from the menu bar before opening this version.")
+            alert.runModal()
+            return
+        }
         app.delegate = delegate
         app.run()
     }
@@ -78,11 +93,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     "NSAutomaticCapitalizationEnabled", "NSAutomaticPeriodSubstitutionEnabled"] {
             UserDefaults.standard.set(false, forKey: key)
         }
+        Logger(subsystem: "com.pano.app", category: "Permissions")
+            .notice("Accessibility trusted: \(PasteWatcher.trusted, privacy: .public)")
         model.shell = self
         model.load()
         buildOverlay()
         buildHUD()
         buildStatusItem()
+        Maintenance.shared.start()
 
         HotKeyCenter.shared.onFire = { [weak self] slot in
             if slot == .open { self?.model.toggle() } else { self?.model.advance() }
@@ -122,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func buildHUD() {
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 386, height: 78),
+            contentRect: NSRect(x: 0, y: 0, width: 246, height: 58),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -165,8 +183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         let area = screen.visibleFrame
-        let size = NSSize(width: 386, height: 78)
-        let origin = NSPoint(x: area.midX - size.width / 2, y: area.maxY - size.height - 4)
+        let size = panel.frame.size
+        let origin = NSPoint(x: area.maxX - size.width - 16, y: area.maxY - size.height - 12)
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
         panel.orderFrontRegardless()
     }
@@ -218,12 +236,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         add(menu, ui("Ayarlar…", "Settings…"), #selector(openSettings))
         add(menu, ui("Mac açılınca başlat", "Open at login"), #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
-        add(menu, ui("⌘V ile sıradakine geç (Erişilebilirlik izni)", "Advance on ⌘V (Accessibility permission)"), #selector(askPermission),
-            on: PasteWatcher.trusted)
+        add(menu, ui("İzinler…", "Permissions…"), #selector(openPermissions))
         menu.addItem(.separator())
         add(menu, ui("Açma kısayolunu değiştir…", "Change open shortcut…"), #selector(recordOpen))
         add(menu, ui("Sıradaki kısayolunu değiştir…  (\(HotKeySlot.next.saved.label))", "Change next step shortcut…  (\(HotKeySlot.next.saved.label))"), #selector(recordNext))
         menu.addItem(.separator())
+        let updates = Maintenance.shared.available.map { ui("Pano \($0) hazır…", "Pano \($0) available…") }
+        add(menu, updates ?? ui("Güncellemeler ve kaldırma…", "Updates and uninstall…"), #selector(openMaintenance))
         add(menu, ui("Çıkış", "Quit"), #selector(quit))
     }
 
@@ -237,9 +256,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openDeck() { model.show() }
     @objc private func openSettings() { model.openSettings() }
     @objc private func cancelQueue() { model.cancelQueue() }
-    @objc private func askPermission() { PasteWatcher.askPermission() }
+    @objc private func openPermissions() { model.openSettings(.permissions) }
     @objc private func recordOpen() { model.startRecording(.open) }
     @objc private func recordNext() { model.startRecording(.next) }
+    @objc private func openMaintenance() { model.openSettings(.maintenance) }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func toggleLogin() {

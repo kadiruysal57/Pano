@@ -2,7 +2,7 @@
 
 # Pano
 
-[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.0.1-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.1/Pano-1.0.1.dmg)
+[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.1.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.1.0/Pano-1.1.0.dmg)
 
 **Türkçe** · [English](README.en.md) · [Kurulum](#kurulum) · [İlk kartın](#ilk-kartın) · [Kısayollar](#kısayollar) · [Temalar](#temalar)
 
@@ -10,7 +10,7 @@
 
 ![Örnek akışta Pano kartındaki ad, e-posta ve şirket bilgileri sırayla üç form alanına yapıştırılıyor](docs/pano.gif)
 
-**macOS 13+** · Swift ve SwiftUI · Türkçe ve İngilizce arayüz · Yerel depolama · Harici paket yok
+**macOS 13+** · Swift ve SwiftUI · Türkçe ve İngilizce arayüz · Yerel depolama
 
 ## Nerede işine yarar?
 
@@ -22,7 +22,7 @@
 
 ### Terminal kullanmadan
 
-macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.0.1/Pano-1.0.1.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
+macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.1.0/Pano-1.1.0.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
 
 ### Homebrew
 
@@ -74,6 +74,8 @@ E-posta: deniz@example.com
 
 ## Otomatik geçiş ve izinler
 
+**Ayarlar → İzinler** sekmesinde çalışan Pano’nun izin durumunu görebilirsin. **Erişilebilirlik ayarlarını aç** düğmesi seni doğrudan ilgili macOS ekranına götürür.
+
 **Otomatik geçiş** için **Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik** bölümünde Pano’ya izin ver. Pano yalnızca sıra etkin olduğunda diğer uygulamalardaki **⌘V** ve **⌘⇧V** kısayollarını izler. Hedef uygulama yapıştırmayı reddetse bile kısayol sırayı ilerletebilir.
 
 **İzin vermeden de kullanabilirsin.** Yapıştırdıktan sonra **⌥B** ile sonraki değeri hazırla. Sağ tık menüsünden yapıştırıyorsan da bu kısayolu kullan. Başka bir şey kopyaladığında sıra durur. Menü çubuğundan da iptal edebilirsin.
@@ -115,9 +117,21 @@ Kartlar macOS Anahtar Zinciri’nde saklanır. **Gizli** olarak işaretlediğin 
 
 Pano, gizli değerleri yerel panoya yazar ve pano geçmişi uygulamalarına kaydetmemeleri için işaretler. Diğer uygulamalar yine de pano içeriğini okuyabilir veya saklayabilir. Pano çalışmaya devam ediyorsa ve pano değişmediyse gizli değer 90 saniye sonra temizlenir.
 
-## Güncelleme ve katkı
+## Güncelleme ve kaldırma
 
-Açık taslağını kaydet. Git ile kurduysan proje klasöründe `git pull --ff-only && bash kur.sh` çalıştır. Betik çalışan sürümü kapatır, uygulamayı yeniler ve Pano’nun Erişilebilirlik iznini sıfırlar. Otomatik geçiş için yeniden izin vermen gerekebilir.
+1.1.0 ve sonrasında **Ayarlar → Uygulama** bölümünde sürümünü görebilir ve **Şimdi denetle** ile GitHub’daki son kararlı sürümü kontrol edebilirsin. Günlük denetimi buradan kapatabilirsin. Denetim için GitHub’a sürüm bilgisi gönderilir. Kartların ve pano içeriğin gönderilmez.
+
+Yeni sürüm hazır olduğunda sağ üstteki indirme simgesine veya menü çubuğundaki sürüm bilgisine tıkla. Taslağını kaydet ve **Güncelle**’yi seç. [Sparkle](https://sparkle-project.org/) güncelleme imzasını doğrular ve kurulum için onay ister. Daha eski sürümlerden ilk geçiş için yeni DMG’yi elle kur.
+
+**Pano’yu kaldır → Çöp Sepeti’ne taşı** ile çalışan uygulamayı kaldırabilirsin. Başlangıç kaydı kaldırılır. Anahtar Zinciri’ndeki kartların ve ayarların korunur. Bu seçenek yalnızca `/Applications/Pano.app` veya `~/Applications/Pano.app` için kullanılabilir.
+
+Homebrew ile kurduysan paket kaydını da güncel tutmak için `brew upgrade --cask kadiruysal57/pano/pano` veya `brew uninstall --cask kadiruysal57/pano/pano` kullan.
+
+## Kaynak koddan güncelleme ve katkı
+
+Açık taslağını kaydet. Git ile kurduysan proje klasöründe `git pull --ff-only && bash kur.sh` çalıştır. Betik çalışan sürümü kapatır ve uygulamayı yeniler. Otomatik geçiş için yeniden izin vermen gerekebilir.
+
+İlk derlemede betik Sparkle’ı indirip SHA-256 değerini doğrular. Sparkle kendi lisansına tabidir.
 
 Değişikliklerini `bash Tests/check.sh` ile sınayabilirsin. Testler gerçek pano ve Anahtar Zinciri yerine bellekte örnek veriler kullanır.
 

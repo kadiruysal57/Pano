@@ -16,6 +16,7 @@ struct Interactions {
     }
 
     static func main() async {
+        checkRelease()
         checkSettings()
         checkThemes()
         let model = AppModel()
@@ -118,6 +119,7 @@ struct Interactions {
         check(Clipboard.changeCount == initialCount + 1, "Ayar kapalıyken kart değişimi panoya yazmamalı")
         model.cancelQueue()
         await checkAutomaticQueue()
+        await checkStepIndicator()
         print("Pano etkileşim testleri geçti.")
     }
 
@@ -143,7 +145,10 @@ struct Interactions {
         _ = model.handleKey(key(53, "\u{1b}"))
         check(!model.settingsOpen && model.visible && model.draft == card && model.clips == [card],
               "Ayarlar kartı ve taslağı değiştirmemeli")
+        model.openSettings(.permissions)
+        check(model.settingsOpen && model.settingsTab == .permissions, "İzinler doğrudan açılmalı")
         model.openSettings()
+        check(model.settingsTab == .general, "Ayarlar Genel sekmesinde açılmalı")
         model.hide()
         check(!model.settingsOpen, "Panel kapatılınca ayarlar kapanmalı")
         defaults.set("unknown", forKey: "language")
@@ -177,6 +182,33 @@ struct Interactions {
         }
         defaults.set("unknown", forKey: "theme")
         check(AppModel().theme == .jarvis, "Geçersiz tema ayarında Jarvis yüklenmeli")
+    }
+
+    static func checkStepIndicator() async {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: "showStepIndicator")
+        defer { defaults.set(previous, forKey: "showStepIndicator") }
+        let model = AppModel()
+        model.showStepIndicator = true
+        let card = Clip(title: "private-title", steps: ["a", "b", "c", "d"].map {
+            Step(label: "private-label", value: $0)
+        })
+        model.copyAndClose(card)
+        check(model.hud?.index == 0 && model.hud?.hint.contains("private") == false,
+              "Gösterge kart adı veya etiket içermemeli")
+        await AppModel.wait(1.5)
+        model.advance()
+        await AppModel.wait(1.8)
+        check(model.hud?.index == 1, "Yeni adım gösterge süresini yenilemeli")
+        await AppModel.wait(1.5)
+        check(model.hud == nil && model.queueActive && Clipboard.text == "b",
+              "Gösterge kaybolurken sıra ve pano korunmalı")
+        model.advance()
+        check(model.hud?.index == 2, "İlerleyince gösterge tekrar görünmeli")
+        model.showStepIndicator = false
+        check(model.hud == nil && !AppModel().showStepIndicator, "Kapatma tercihi saklanmalı")
+        model.advance()
+        check(model.hud == nil && Clipboard.text == "d", "Gösterge kapalıyken sıra tamamlanmalı")
     }
 
     static func checkAutomaticQueue() async {
@@ -220,6 +252,18 @@ struct Interactions {
         PasteWatcher.trusted = false
         start()
         check(!PasteWatcher.monitoring, "İzin verilmeden izleme başlamamalı")
+        check(model.hud?.hint.contains(model.ui("Ayarlar → İzinler", "Settings → Permissions")) == true,
+              "İzin yoksa ayarlara yönlendirmeli")
+        PasteWatcher.failStart = true
+        PasteWatcher.trusted = true
+        await AppModel.wait(1)
+        check(model.hud?.hint.contains(model.ui("Otomatik geçiş başlamadı", "Auto-advance unavailable")) == true,
+              "İzin varken izleme hatası izin eksikliği gibi gösterilmemeli")
+        PasteWatcher.trusted = false
+        PasteWatcher.failStart = false
+        await AppModel.wait(1)
+        check(model.hud?.hint.contains(model.ui("Ayarlar → İzinler", "Settings → Permissions")) == true,
+              "İzin değişikliği mevcut adımda görünmeli")
         PasteWatcher.trusted = true
         await AppModel.wait(1)
         check(PasteWatcher.monitoring, "Sonradan verilen izin mevcut sırada çalışmalı")
@@ -227,6 +271,12 @@ struct Interactions {
         await AppModel.wait(0.3)
         check(Clipboard.text == "ad", "İzin verildikten sonra ⌘V sırayı ilerletmeli")
 
+        PasteWatcher.trusted = false
+        await AppModel.wait(1)
+        check(!PasteWatcher.monitoring && model.queueActive && Clipboard.text == "ad",
+              "İzin geri alındığında izleme durmalı ve adım korunmalı")
+        PasteWatcher.trusted = true
+        await AppModel.wait(1)
         model.show()
         model.copyOnly(card.steps[0], of: card)
         PasteWatcher.simulatePaste()

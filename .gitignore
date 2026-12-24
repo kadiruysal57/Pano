@@ -1,1 +1,4 @@
 /.DS_Store
+/build/Pano.app/
+/build/Pano-*.dmg
+/build/appcast.xml

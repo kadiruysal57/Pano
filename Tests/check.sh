@@ -11,5 +11,5 @@ awk '/^import / || /^(struct (Step|Clip|HotKey):|enum (Parser |HotKeySlot:))/ { 
      emit { print }
      /^import / || /^}/ { emit=0 }' Sources/System.swift > "$tmp/Types.swift"
 xcrun swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos13.0" \
-    "$tmp/Language.swift" "$tmp/Model.swift" "$tmp/Types.swift" Tests/*.swift -o "$tmp/check"
+    "$tmp/Language.swift" "$tmp/Model.swift" "$tmp/Types.swift" Sources/Release.swift Tests/*.swift -o "$tmp/check"
 "$tmp/check"

@@ -85,6 +85,7 @@ struct RecordingView: View {
 }
 
 struct DeckView: View {
+    @ObservedObject private var maintenance = Maintenance.shared
     @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
     @ObservedObject var model: AppModel
@@ -141,8 +142,15 @@ struct DeckView: View {
             SearchBar(model: model)
                 .frame(width: compact ? 250 : 354)
 
-            IconControl(icon: "xmark", label: ui("Pano’yu kapat (Esc)", "Close Pano (Esc)")) { model.hide() }
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            HStack(spacing: 12) {
+                if let version = maintenance.available {
+                    IconControl(icon: "arrow.down.circle.fill", label: ui("Pano \(version) hazır", "Pano \(version) available")) {
+                        model.openSettings(.maintenance)
+                    }
+                }
+                IconControl(icon: "xmark", label: ui("Pano’yu kapat (Esc)", "Close Pano (Esc)")) { model.hide() }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, compact ? 24 : 42)
     }
@@ -275,44 +283,31 @@ struct QueueHUD: View {
     @ObservedObject var model: AppModel
     private var theme: Theme { model.theme }
 
+    @Environment(\.accessibilityReduceTransparency) private var reduced
+
     var body: some View {
         if let hud = model.hud {
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle().stroke(theme.accent.opacity(0.16), lineWidth: 3)
-                    Circle().trim(from: 0, to: CGFloat(hud.index + 1) / CGFloat(hud.count))
-                        .stroke(theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(theme.accent)
-                }
-                .frame(width: 30, height: 30)
-                .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(hud.title) · \(hud.label)")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(theme.text)
-                        .lineLimit(1)
-                    Text(hud.hint)
-                        .font(.system(size: 12))
-                        .foregroundColor(theme.dim)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundColor(theme.accent)
+                    .accessibilityHidden(true)
+                Text(hud.hint)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(theme.text)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if hud.count > 1 {
                     Text("\(hud.index + 1)/\(hud.count)")
-                        .font(.system(size: 17, weight: .semibold).monospacedDigit())
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
                         .foregroundColor(theme.accent)
+                        .fixedSize()
                 }
             }
-            .padding(.horizontal, 18)
-            .frame(width: 370, height: 62)
-            .consolePanel()
-            .padding(8)
-            .preferredColorScheme(theme.colorScheme)
-            .environment(\.colorScheme, theme.colorScheme)
-            .environment(\.panoTheme, theme)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(theme.panel.opacity(reduced ? 1 : 0.78), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.accent.opacity(0.2)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
     }
 }

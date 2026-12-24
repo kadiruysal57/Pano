@@ -18,15 +18,12 @@ enum Theme: String, CaseIterable {
 
 struct CopyQueue {
     let id = UUID()
-    var title: String
     var steps: [Step]
     var index: Int
     var changeCount: Int
 }
 
 struct HUDState: Equatable {
-    var title: String
-    var label: String
     var index: Int
     var count: Int
     var hint: String
@@ -63,6 +60,8 @@ final class AppModel: ObservableObject {
     private var expiryTask: Task<Void, Never>?
     private var hudTask: Task<Void, Never>?
 
+    enum SettingsTab: CaseIterable { case general, permissions, maintenance }
+    @Published var settingsTab = SettingsTab.general
     @Published var settingsOpen = false
     @Published var language = AppLanguage(rawValue: UserDefaults.standard.object(forKey: "language") as? String ?? "") ?? .system {
         didSet {
@@ -89,6 +88,13 @@ final class AppModel: ObservableObject {
             guard newValue.isFinite else { return }
             transparencyByTheme[theme.rawValue] = min(100, max(0, newValue.rounded()))
             UserDefaults.standard.set(transparencyByTheme, forKey: "backgroundTransparency")
+        }
+    }
+
+    @Published var showStepIndicator = UserDefaults.standard.object(forKey: "showStepIndicator") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(showStepIndicator, forKey: "showStepIndicator")
+            if !showStepIndicator { setHUD(nil) }
         }
     }
 
@@ -152,7 +158,8 @@ final class AppModel: ObservableObject {
 
     // MARK: Aç / kapat
 
-    func openSettings() {
+    func openSettings(_ tab: SettingsTab = .general) {
+        settingsTab = tab
         show()
         stopNavigation()
         editingSearch = false
@@ -195,11 +202,6 @@ final class AppModel: ObservableObject {
         visible = false
         shell?.dismissOverlay()
         shell?.refreshHUD()
-        // İlk çok adımlı kopyalamada izni bir kez sor.
-        if copiedID != nil, queueActive, !PasteWatcher.trusted, !UserDefaults.standard.bool(forKey: "askedAccess") {
-            UserDefaults.standard.set(true, forKey: "askedAccess")
-            PasteWatcher.askPermission()
-        }
     }
 
     // MARK: Kaydırma
@@ -290,14 +292,14 @@ final class AppModel: ObservableObject {
 
     func copyOnly(_ step: Step, of clip: Clip) {
         guard !confirmDelete else { return }
-        startQueue(CopyQueue(title: clip.title, steps: [step], index: 0, changeCount: 0))
+        startQueue(CopyQueue(steps: [step], index: 0, changeCount: 0))
         hide()
     }
 
     private func copy(_ clip: Clip) {
         let steps = clip.steps.filter { !$0.value.isEmpty }
         guard !steps.isEmpty else { return }
-        startQueue(CopyQueue(title: clip.title, steps: steps, index: 0, changeCount: 0))
+        startQueue(CopyQueue(steps: steps, index: 0, changeCount: 0))
         withAnimation(.easeOut(duration: 0.2)) { copiedID = clip.id }
     }
 
@@ -317,15 +319,21 @@ final class AppModel: ObservableObject {
                         return
                     }
                     let wasRunning = self.watcher.isRunning
+                    let wasUnavailable = self.monitorUnavailable
                     self.refreshPasteWatcher(for: current.id)
-                    if wasRunning != self.watcher.isRunning { self.showStep(current) }
+                    if wasRunning != self.watcher.isRunning || wasUnavailable != self.monitorUnavailable {
+                        self.showStep(current)
+                    }
                 }
             }
         }
         loadCurrentStep()
     }
 
+    private var monitorUnavailable = false
+
     private func refreshPasteWatcher(for id: UUID) {
+        monitorUnavailable = false
         guard PasteWatcher.trusted else {
             if watcher.isRunning { watcher.stop() }
             return
@@ -335,6 +343,7 @@ final class AppModel: ObservableObject {
             guard let self, self.queue?.id == id else { return }
             self.pasted()
         }
+        monitorUnavailable = !watcher.isRunning
     }
 
     private func loadCurrentStep() {
@@ -346,25 +355,26 @@ final class AppModel: ObservableObject {
         scheduleExpiry(changeCount: current.changeCount, secret: step.secret)
         if current.index == current.steps.count - 1 {
             endQueue()
-            hideHUD(after: 2.2)
         }
     }
 
     private func showStep(_ current: CopyQueue) {
-        let step = current.steps[current.index]
+        guard showStepIndicator else { return }
         let count = current.steps.count
         let hint: String
         if current.index == count - 1 {
-            hint = count > 1 ? ui("Son adım hazır · ⌘V ile yapıştır", "Last step ready · Paste with ⌘V") : ui("Panoda hazır", "Ready to paste")
+            hint = count > 1 ? ui("Son adım hazır", "Last step ready") : ui("Kopyalandı", "Copied")
         } else if watcher.isRunning {
-            hint = ui("⌘V ile yapıştır · \(current.index + 2). adım otomatik gelir", "Paste with ⌘V · Step \(current.index + 2) follows")
-        } else if nextShortcutAvailable {
-            hint = ui("Sonraki için \(HotKeySlot.next.saved.label) · Erişilebilirlik izni gerekli", "Next: \(HotKeySlot.next.saved.label) · Allow Accessibility for auto")
+            hint = ui("⌘V ile yapıştır", "Paste with ⌘V")
         } else {
-            hint = ui("Pano’ya Erişilebilirlik izni ver", "Allow Accessibility access for Pano")
+            let reason = monitorUnavailable
+                ? ui("Otomatik geçiş başlamadı", "Auto-advance unavailable")
+                : ui("Ayarlar → İzinler", "Settings → Permissions")
+            hint = nextShortcutAvailable
+                ? ui("Sonraki için \(HotKeySlot.next.saved.label) · \(reason)", "Next: \(HotKeySlot.next.saved.label) · \(reason)")
+                : reason
         }
-        let label = step.label.isEmpty ? (count > 1 ? ui("\(current.index + 1). adım", "Step \(current.index + 1)") : ui("Kopyalandı", "Copied")) : step.label
-        setHUD(HUDState(title: current.title, label: label, index: current.index, count: count, hint: hint))
+        setHUD(HUDState(index: current.index, count: count, hint: hint))
     }
 
     private func pasted() {
@@ -427,12 +437,9 @@ final class AppModel: ObservableObject {
         hudTask?.cancel()
         hud = state
         shell?.refreshHUD()
-    }
-
-    private func hideHUD(after delay: Double) {
-        hudTask?.cancel()
+        guard state != nil else { return }
         hudTask = Task { @MainActor [weak self] in
-            await AppModel.wait(delay)
+            await AppModel.wait(3)
             guard let self = self, !Task.isCancelled else { return }
             self.setHUD(nil)
         }

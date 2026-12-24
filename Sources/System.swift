@@ -266,9 +266,9 @@ final class PasteWatcher {
 
     static var trusted: Bool { AXIsProcessTrusted() }
 
-    static func askPermission() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
+    static func openAccessibilitySettings() -> Bool {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return false }
+        return NSWorkspace.shared.open(url)
     }
 
     func start(_ onPaste: @escaping @MainActor () -> Void) {

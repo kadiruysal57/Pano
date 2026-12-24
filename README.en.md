@@ -2,7 +2,7 @@
 
 # Pano
 
-[![Download for macOS](https://img.shields.io/badge/Download%20for%20macOS-v1.0.1-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.0.1/Pano-1.0.1.dmg)
+[![Download for macOS](https://img.shields.io/badge/Download%20for%20macOS-v1.1.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.1.0/Pano-1.1.0.dmg)
 
 [🇹🇷 Türkçe](README.md) · **English** · [Install](#install) · [Try a card](#try-a-card) · [Shortcuts](#shortcuts)
 
@@ -14,7 +14,7 @@
 
 ### Install without Terminal
 
-On macOS 13 or later (Intel or Apple Silicon), [download the DMG](https://github.com/kadiruysal57/Pano/releases/download/v1.0.1/Pano-1.0.1.dmg), open it and drag **Pano** to **Applications**. Launch Pano from Applications and press **⌥V** to get started.
+On macOS 13 or later (Intel or Apple Silicon), [download the DMG](https://github.com/kadiruysal57/Pano/releases/download/v1.1.0/Pano-1.1.0.dmg), open it and drag **Pano** to **Applications**. Launch Pano from Applications and press **⌥V** to get started.
 
 This build is ad hoc signed. It has no Developer ID signature or Apple notarization, so macOS may block the first launch. Review [Apple’s security guidance](https://support.apple.com/en-us/102445) before proceeding.
 
@@ -40,7 +40,7 @@ bash kur.sh
 
 Or [download the ZIP](https://github.com/kadiruysal57/Pano/archive/refs/heads/main.zip), extract it and run `bash kur.sh` in the extracted folder.
 
-The [installer](kur.sh) compiles Swift locally, signs the app on your Mac and opens it from `/Applications` or `~/Applications`. To update a Git checkout, save any open draft, then run `git pull --ff-only && bash kur.sh` in the project folder. The installer replaces the running app and resets its Accessibility permission.
+The [installer](kur.sh) compiles Swift locally, signs the app on your Mac and opens it from `/Applications` or `~/Applications`. To update a Git checkout, save any open draft, then run `git pull --ff-only && bash kur.sh` in the project folder. After replacing the running app, you may need to grant Accessibility access again.
 
 ## Try a card
 
@@ -60,6 +60,8 @@ Company: Studio 57
 **Want just the email?** Click the copy icon on the second row or press **⌘2** with the card selected.
 
 ### Automatic or manual advance
+
+Open **Settings → Permissions** to check access for the running copy of Pano. Select **Open Accessibility Settings** to go directly to the macOS permission screen.
 
 For automatic advance, enable Pano in **System Settings → Privacy & Security → Accessibility**. While a sequence is active, Pano listens for **⌘V** and **⌘⇧V** in other apps. It detects the shortcut even if the receiving app rejects the paste. Copying something else stops the sequence.
 
@@ -89,6 +91,14 @@ Open **Settings** in the upper left or press **⌘,**. By default, **System** fo
 Choose **Jarvis**, [**Minimal**](build/Minimal.png) or [**Amber**](build/Kehribar.png). Use the **Background transparency** slider in Settings. Each theme remembers its background transparency from 0% to 100%. macOS **Reduce Transparency** takes precedence.
 
 Turn off **Auto-copy** if you prefer to browse cards without changing your clipboard. This setting controls copying on selection, independently of automatic advance after pasting.
+
+## Updates and removal
+
+Starting with 1.1.0, open **Settings → App** to check your version, select **Check now**, or disable daily GitHub checks. These requests include the app version and exclude your cards and clipboard. Older releases need a one-time manual upgrade.
+
+When a release is available, click the download icon or the version in the menu bar. Save any draft and select **Update**. [Sparkle](https://sparkle-project.org/) verifies the update signature and requests confirmation. The build script downloads Sparkle on first use and verifies its SHA-256 checksum. Sparkle retains its own license.
+
+**Uninstall Pano → Move to Trash** removes the running app from `/Applications` or `~/Applications` and unregisters its login item. Keychain cards and preferences are preserved. For Homebrew installs, use `brew upgrade --cask kadiruysal57/pano/pano` or `brew uninstall --cask kadiruysal57/pano/pano` to keep the package record in sync.
 
 ## Privacy
 

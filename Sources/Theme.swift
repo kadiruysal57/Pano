@@ -130,6 +130,30 @@ struct SettingsPanel: View {
                     model.settingsOpen = false
                 }
             }
+            SettingsChoice(selection: $model.settingsTab, options: AppModel.SettingsTab.allCases,
+                           title: {
+                               switch $0 {
+                               case .general: return ui("Genel", "General")
+                               case .permissions: return ui("İzinler", "Permissions")
+                               case .maintenance: return ui("Uygulama", "App")
+                               }
+                           })
+            switch model.settingsTab {
+            case .general: generalSettings
+            case .permissions: PermissionsView(model: model)
+            case .maintenance: MaintenanceView(model: model)
+            }
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundColor(theme.text)
+        .padding(20)
+        .frame(width: 354)
+        .consolePanel()
+        .contentShape(Rectangle())
+    }
+
+    private var generalSettings: some View {
+        Group {
             VStack(alignment: .leading, spacing: 8) {
                 Text(ui("Dil", "Language"))
                 SettingsChoice(selection: $model.language, options: AppLanguage.allCases, title: { choice in
@@ -173,12 +197,63 @@ struct SettingsPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch)
+            Toggle(isOn: $model.showStepIndicator) {
+                Text(ui("Adım göstergesi", "Step indicator"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .help(ui("Sağ üstte 3 saniye görünür.", "Appears at the top right for 3 seconds."))
         }
-        .font(.system(size: 13, weight: .medium))
-        .foregroundColor(theme.text)
-        .padding(20)
-        .frame(width: 354)
-        .consolePanel()
-        .contentShape(Rectangle())
+    }
+}
+
+private struct PermissionsView: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.panoTheme) private var theme
+    @Environment(\.panoLanguage) private var ui
+    @State private var granted = PasteWatcher.trusted
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(ui("Erişilebilirlik", "Accessibility"), systemImage: "accessibility")
+                .font(.system(size: 16, weight: .semibold))
+            Label(granted ? ui("İzin verildi", "Allowed") : ui("İzin verilmedi", "Not allowed"),
+                  systemImage: granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundColor(granted ? theme.accent : theme.warning)
+            Text(ui("Pano, sıralı yapıştırma sırasında ⌘V’yi algılayıp sonraki değeri hazırlamak için bu izni kullanır.",
+                    "Pano uses this permission to detect ⌘V and prepare the next value during a sequence."))
+            if !granted {
+                Text(ui("Gizlilik ve Güvenlik → Erişilebilirlik’te Pano’yu aç. Pano listede yoksa + ile çalışan uygulamayı ekle.",
+                        "Enable Pano in Privacy & Security → Accessibility. If missing, use + to add the running app."))
+                    .foregroundColor(theme.dim)
+                Text(ui("Pano zaten açıksa eski kaydı − ile kaldırıp aşağıdaki kopyayı + ile yeniden ekle.",
+                        "If Pano is already enabled, remove the old entry with − and add the copy below with +."))
+                    .foregroundColor(theme.dim)
+            }
+            Text(Bundle.main.bundleURL.path)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+            Button {
+                // Tam ekran panel, Sistem Ayarları’nın önünde kalmasın.
+                model.hide()
+                if !PasteWatcher.openAccessibilitySettings() {
+                    model.openSettings(.permissions)
+                }
+            } label: {
+                Label(ui("Erişilebilirlik ayarlarını aç", "Open Accessibility Settings"),
+                      systemImage: "arrow.up.forward.square")
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .foregroundColor(theme.panel)
+                    .background(theme.accent, in: RoundedRectangle(cornerRadius: 9))
+            }
+            .buttonStyle(.plain)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .task {
+            while !Task.isCancelled {
+                granted = PasteWatcher.trusted
+                await AppModel.wait(1)
+            }
+        }
     }
 }
