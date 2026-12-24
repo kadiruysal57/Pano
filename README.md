@@ -24,8 +24,6 @@
 
 macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.0.0/Pano-1.0.0.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
 
-Bu sürüm yerel olarak imzalandı. Developer ID imzası ve Apple noter onayı olmadığı için macOS ilk açılışı engelleyebilir. Devam etmeden önce [Apple’ın güvenlik rehberini](https://support.apple.com/tr-tr/102445) incele.
-
 ### Homebrew
 
 Bu depo kendi [Homebrew paketini](Casks/pano.rb) sunar. Paketi inceleyip güveniyorsan şu komutları çalıştır.
