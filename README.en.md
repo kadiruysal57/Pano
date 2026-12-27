@@ -47,7 +47,7 @@ The [installer](kur.sh) compiles Swift locally, signs the app on your Mac and op
 **Cards** keep text for reuse. **Quick Queue** collects a temporary list.
 
 1. Press **⌥⇧V** and copy text across apps with **⌘C**. A multiline selection counts as one item.
-2. Press **⌥⇧V** again to review, drag to reorder, remove items or choose **Save as card**. Use **Add from cards** to append a whole card or a single row. Browsing cards while collecting leaves the clipboard alone.
+2. Click the collecting indicator to show or hide a preview. Drag the indicator to move it. Pano remembers its position. Press **⌥⇧V** again to review, drag to reorder, remove items or choose **Save as card**. Use **Add from cards** to append a whole card or a single row. Browsing cards while collecting leaves the clipboard alone.
 3. In the destination app, the first **⌘V** ends collection and pastes the first item. Each **⌘V** pastes the next item without reopening Pano. If macOS asks for Accessibility access, enable Pano. The active queue resumes automatically.
 
 While collecting, Pano monitors text changes on the system clipboard and skips items marked as concealed. The temporary list stays in memory. Cancel from the menu bar or press **Esc** in automatic mode. The queue ends after the last paste, if you copy something new while pasting, or after five minutes of inactivity. The last text remains on the system clipboard.

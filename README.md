@@ -53,7 +53,7 @@ Git kullanmadan kurmak için [ZIP dosyasını indir](https://github.com/kadiruys
 **Kartlar** tekrar kullanacağın metinleri saklar. **Hızlı Sıra** tek seferlik bir liste oluşturur.
 
 1. **⌥⇧V** ile toplamaya başla. Farklı uygulamalardan **⌘C** ile metin kopyala. Çok satırlı bir kopya tek öğe sayılır.
-2. İstersen **⌥⇧V** ile listeyi aç. Öğeleri sürükleyerek sırala, sil veya **Kart olarak kaydet** ile düzenleyiciye aktar. **Karttan ekle** ile bir kartın tamamını veya tek bir satırı seç. Toplarken kartlara göz atmak panoyu değiştirmez.
+2. Topladığın öğeleri görmek veya gizlemek için göstergeye tıkla. Göstergeyi sürükleyerek taşıyabilirsin. Pano konumunu hatırlar. **⌥⇧V** ile tam listeyi aç. Öğeleri sürükleyerek sırala, sil veya **Kart olarak kaydet** ile düzenleyiciye aktar. **Karttan ekle** ile bir kartın tamamını veya tek bir satırı seç. Toplarken kartlara göz atmak panoyu değiştirmez.
 3. Hedef uygulamada ilk **⌘V** toplamayı bitirir ve ilk metni yapıştırır. Her **⌘V** bir öğe ilerler. Paneli tekrar açman gerekmez. macOS Erişilebilirlik izni istediğinde Pano’yu etkinleştir. Açık sıra otomatik devam eder.
 
 Toplama açıkken Pano sistem panosundaki metin değişikliklerini izler. Gizli olarak işaretlenmiş pano içeriklerini atlar. Geçici listeyi diske kaydetmez. Otomatik modda **Esc** ile veya menü çubuğundan iptal edebilirsin. Son yapıştırmada, yapıştırırken yeni bir şey kopyaladığında veya beş dakika işlem yapmadığında sıra kapanır. Son metin sistem panosunda kalır.

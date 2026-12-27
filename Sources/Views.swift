@@ -301,33 +301,87 @@ private struct SearchBar: View {
 
 struct QueueHUD: View {
     @ObservedObject var model: AppModel
+    let togglePreview: () -> Void
     private var theme: Theme { model.theme }
 
     @Environment(\.accessibilityReduceTransparency) private var reduced
 
     var body: some View {
         if let hud = model.hud {
-            HStack(spacing: 8) {
-                Image(systemName: model.collecting ? "record.circle" : "checkmark.circle.fill")
-                    .foregroundColor(theme.accent)
-                    .accessibilityHidden(true)
-                Text(hud.hint)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(theme.text)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if hud.count > 1 {
-                    Text("\(hud.index + 1)/\(hud.count)")
-                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                        .foregroundColor(theme.accent)
-                        .fixedSize()
+            VStack(spacing: 0) {
+                if model.previewEdge == .top { preview }
+                if model.collecting {
+                    Button(action: togglePreview) {
+                        header(hud)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: QueuePanel.headerSize.height)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(model.ui("Liste için tıkla, taşımak için sürükle", "Click to toggle the list, drag to move"))
+                } else {
+                    header(hud).padding(.vertical, 8)
                 }
+                if model.previewEdge == .bottom { preview }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(theme.panel.opacity(reduced ? 1 : 0.78), in: RoundedRectangle(cornerRadius: 14))
+            .background(theme.panel.opacity(reduced ? 1 : model.previewEdge == nil ? 0.78 : 0.96), in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.accent.opacity(0.2)))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        }
+    }
+
+    private func header(_ hud: HUDState) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: model.collecting ? "record.circle" : "checkmark.circle.fill")
+                .foregroundColor(theme.accent)
+                .accessibilityHidden(true)
+            Text(hud.hint)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(theme.text)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if model.collecting {
+                Spacer(minLength: 0)
+                Image(systemName: model.previewEdge == nil ? "list.bullet" : "xmark")
+                    .foregroundColor(theme.accent)
+                    .accessibilityLabel(model.previewEdge == nil ? model.ui("Listeyi göster", "Show list") : model.ui("Listeyi gizle", "Hide list"))
+            }
+            if hud.count > 1 {
+                Text("\(hud.index + 1)/\(hud.count)")
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                    .foregroundColor(theme.accent)
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, 12)
+    }
+
+    private var preview: some View {
+        let steps = model.quick?.steps ?? []
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if steps.isEmpty {
+                    Text(model.ui("⌘C ile metin kopyala", "Copy text with ⌘C"))
+                        .frame(height: 26)
+                }
+                ForEach(steps.indices, id: \.self) { index in
+                    let step = steps[index]
+                    HStack(spacing: 8) {
+                        Text("\(index + 1)").monospacedDigit().foregroundColor(theme.accent)
+                        if step.secret {
+                            Image(systemName: "lock.fill").foregroundColor(theme.warning)
+                            Text("••••••••")
+                        } else {
+                            Text(verbatim: step.value).lineLimit(1)
+                        }
+                    }
+                    .frame(height: 26)
+                }
+            }
+            .font(.system(size: 12))
+            .foregroundColor(theme.text)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
         }
     }
 }
