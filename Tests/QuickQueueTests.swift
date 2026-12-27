@@ -18,6 +18,16 @@ extension Interactions {
         check(long.edge == .top && area.contains(long.frame), "Alt kenarda liste yukarı açılmalı")
         check(long.frame == QueuePanel.layout(in: area, position: saved, count: 6).frame,
               "Altı öğeden sonra liste kaydırılmalı")
+        let settings = AppModel()
+        settings.queuePosition = saved
+        let restored = AppModel()
+        check(restored.queuePosition?.display == 2, "Gösterge konumu yeniden açılışta korunmalı")
+        restored.resetQueuePosition()
+        let defaults = AppModel()
+        check(restored.queuePosition == nil && defaults.queuePosition == nil,
+              "Sıfırlama kayıtlı konumu da kaldırmalı")
+        check(QueuePanel.layout(in: area, position: defaults.queuePosition, count: 5).header == initial.header,
+              "Sıfırlanan önizleme sağ üstte açılmalı")
         let smaller = CGRect(x: 0, y: 0, width: 800, height: 600)
         let outside = QueuePanel.Position(display: 1, origin: CGPoint(x: 900, y: -100), area: area)
         check(smaller.contains(QueuePanel.layout(in: smaller, position: outside, count: 3).frame),
@@ -49,6 +59,25 @@ extension Interactions {
                   "Pano kendi yazdığını toplamamalı ve her basışta tek öğe tüketmeli")
         }
         check(!model.queueActive, "Beşinci ⌘V sırayı kapatmalı")
+        model.quickShortcut()
+        for value in values {
+            _ = Clipboard.write(Step(value: value))
+            model.captureQuick()
+        }
+        model.previewEdge = .bottom
+        model.moveQuick(IndexSet(integer: 0), to: 5)
+        model.moveQuick(IndexSet(integer: 2), to: 0)
+        model.queuePosition = QueuePanel.Position(display: 1, origin: .zero,
+                                                  area: CGRect(x: 0, y: 0, width: 900, height: 600))
+        model.resetQueuePosition()
+        check(!model.visible && model.collecting && Clipboard.text == "E",
+              "Önizlemeden sıralama ve konum sıfırlama panoyu değiştirmemeli")
+        for value in ["D", "B", "C", "E", "A"] {
+            _ = QuickTap.press()
+            check(Clipboard.text == value, "Yapıştırma önizlemedeki sırayı izlemeli")
+            model.moveQuick(IndexSet(integer: 0), to: 2)
+        }
+        check(!model.queueActive, "Sıralanan liste son öğede kapanmalı")
         _ = Clipboard.write(Step(value: "old"))
         model.quickShortcut()
         check(model.collecting && model.quick?.steps.isEmpty == true, "Eski pano içeriği alınmamalı")

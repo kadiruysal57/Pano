@@ -203,6 +203,16 @@ struct SettingsPanel: View {
             }
             .toggleStyle(.switch)
             .help(ui("Sağ üstte 3 saniye görünür.", "Appears at the top right for 3 seconds."))
+            Button {
+                model.resetQueuePosition()
+            } label: {
+                Label(ui("Hızlı Sıra konumunu sıfırla", "Reset Quick Queue position"),
+                      systemImage: "arrow.counterclockwise")
+                    .frame(maxWidth: .infinity, minHeight: 30)
+            }
+            .buttonStyle(.bordered)
+            .disabled(model.queuePosition == nil)
+            .help(ui("Göstergeyi sağ üst köşeye taşı.", "Return the indicator to the top right."))
         }
     }
 }

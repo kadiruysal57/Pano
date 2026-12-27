@@ -156,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.isReleasedWhenClosed = false
         panel.ignoresMouseEvents = true
         panel.togglePreview = { [weak self] in self?.togglePreview() }
+        panel.savePosition = { [weak self] position in self?.model.queuePosition = position }
         panel.reposition = { [weak self] in self?.refreshHUD() }
         let host = NSHostingView(rootView: QueueHUD(model: model, togglePreview: panel.togglePreview))
         host.sizingOptions = []

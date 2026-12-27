@@ -358,30 +358,43 @@ struct QueueHUD: View {
 
     private var preview: some View {
         let steps = model.quick?.steps ?? []
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if steps.isEmpty {
-                    Text(model.ui("⌘C ile metin kopyala", "Copy text with ⌘C"))
-                        .frame(height: 26)
-                }
-                ForEach(steps.indices, id: \.self) { index in
-                    let step = steps[index]
-                    HStack(spacing: 8) {
-                        Text("\(index + 1)").monospacedDigit().foregroundColor(theme.accent)
-                        if step.secret {
-                            Image(systemName: "lock.fill").foregroundColor(theme.warning)
-                            Text("••••••••")
-                        } else {
-                            Text(verbatim: step.value).lineLimit(1)
+        return Group {
+            if steps.isEmpty {
+                Text(model.ui("⌘C ile metin kopyala", "Copy text with ⌘C"))
+                    .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                    .padding(.horizontal, 12)
+            } else {
+                List {
+                    ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                        HStack(spacing: 7) {
+                            Image(systemName: "line.3.horizontal")
+                                .foregroundColor(theme.dim)
+                                .accessibilityHidden(true)
+                            Text("\(index + 1)").monospacedDigit().foregroundColor(theme.accent)
+                            if step.secret {
+                                Image(systemName: "lock.fill").foregroundColor(theme.warning)
+                                Text("••••••••")
+                            } else {
+                                Text(verbatim: step.value).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
                         }
+                        .frame(height: 26)
+                        .contentShape(Rectangle())
+                        .help(model.ui("Sıralamak için sürükle", "Drag to reorder"))
+                        .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                     }
-                    .frame(height: 26)
+                    .onMove(perform: model.moveQuick)
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .environment(\.defaultMinListRowHeight, 26)
             }
-            .font(.system(size: 12))
-            .foregroundColor(theme.text)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
         }
+        .font(.system(size: 12))
+        .foregroundColor(theme.text)
+        .padding(.vertical, 6)
     }
 }

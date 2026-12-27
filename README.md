@@ -2,7 +2,7 @@
 
 # Pano
 
-[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.3.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.3.0/Pano-1.3.0.dmg)
+[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.3.1-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.3.1/Pano-1.3.1.dmg)
 
 **Türkçe** · [English](README.en.md) · [Kurulum](#kurulum) · [İlk kartın](#ilk-kartın) · [Kısayollar](#kısayollar) · [Temalar](#temalar)
 
@@ -22,7 +22,7 @@
 
 ### Terminal kullanmadan
 
-macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.3.0/Pano-1.3.0.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
+macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.3.1/Pano-1.3.1.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
 
 ### Homebrew
 
@@ -53,7 +53,7 @@ Git kullanmadan kurmak için [ZIP dosyasını indir](https://github.com/kadiruys
 **Kartlar** tekrar kullanacağın metinleri saklar. **Hızlı Sıra** tek seferlik bir liste oluşturur.
 
 1. **⌥⇧V** ile toplamaya başla. Farklı uygulamalardan **⌘C** ile metin kopyala. Çok satırlı bir kopya tek öğe sayılır.
-2. Topladığın öğeleri görmek veya gizlemek için göstergeye tıkla. Göstergeyi sürükleyerek taşıyabilirsin. Pano konumunu hatırlar. **⌥⇧V** ile tam listeyi aç. Öğeleri sürükleyerek sırala, sil veya **Kart olarak kaydet** ile düzenleyiciye aktar. **Karttan ekle** ile bir kartın tamamını veya tek bir satırı seç. Toplarken kartlara göz atmak panoyu değiştirmez.
+2. Topladığın öğeleri görmek veya gizlemek için göstergeye tıkla. Önizlemedeki satırları sürükleyerek yapıştırma sırasını değiştir. Göstergeyi taşımak için başlığını sürükle. Pano konumunu hatırlar. Sağ üst köşeye dönmek için **Ayarlar → Genel → Hızlı Sıra konumunu sıfırla** seçeneğini kullan. **⌥⇧V** ile tam listeyi aç. Öğeleri sürükleyerek sırala, sil veya **Kart olarak kaydet** ile düzenleyiciye aktar. **Karttan ekle** ile bir kartın tamamını veya tek bir satırı seç. Toplarken kartlara göz atmak panoyu değiştirmez.
 3. Hedef uygulamada ilk **⌘V** toplamayı bitirir ve ilk metni yapıştırır. Her **⌘V** bir öğe ilerler. Paneli tekrar açman gerekmez. macOS Erişilebilirlik izni istediğinde Pano’yu etkinleştir. Açık sıra otomatik devam eder.
 
 Toplama açıkken Pano sistem panosundaki metin değişikliklerini izler. Gizli olarak işaretlenmiş pano içeriklerini atlar. Geçici listeyi diske kaydetmez. Otomatik modda **Esc** ile veya menü çubuğundan iptal edebilirsin. Son yapıştırmada, yapıştırırken yeni bir şey kopyaladığında veya beş dakika işlem yapmadığında sıra kapanır. Son metin sistem panosunda kalır.

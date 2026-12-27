@@ -20,9 +20,8 @@ final class QueuePanel: NSPanel {
         }
     }
 
-    private let positionKey = "quickQueueHUDPosition"
-    private lazy var saved = UserDefaults.standard.data(forKey: positionKey)
-        .flatMap { try? JSONDecoder().decode(Position.self, from: $0) }
+    var savePosition: (Position) -> Void = { _ in }
+    private var dragPosition: Position?
     private var header = CGRect.zero
     private var press: (point: CGPoint, origin: CGPoint)?
     private var dragging = false
@@ -32,7 +31,7 @@ final class QueuePanel: NSPanel {
     }
 
     func place(model: AppModel, fallback: NSScreen) {
-        let position = model.quick == nil ? nil : saved
+        let position = model.quick == nil ? nil : (dragPosition ?? model.queuePosition)
         let screen = NSScreen.screens.first { displayID($0) == position?.display } ?? fallback
         let count = model.previewEdge == nil ? nil : model.quick?.steps.count
         let layout = Self.layout(in: screen.visibleFrame, position: position, count: count)
@@ -64,6 +63,7 @@ final class QueuePanel: NSPanel {
     }
 
     func cancelDrag() {
+        dragPosition = nil
         press = nil
         dragging = false
     }
@@ -81,13 +81,13 @@ final class QueuePanel: NSPanel {
                 dragging = true
                 if let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) {
                     let origin = CGPoint(x: press.origin.x + dx, y: press.origin.y + dy)
-                    saved = Position(display: displayID(screen), origin: origin, area: screen.visibleFrame)
+                    dragPosition = Position(display: displayID(screen), origin: origin, area: screen.visibleFrame)
                     reposition()
                 }
             }
             if event.type == .leftMouseUp {
-                if dragging, let saved, let data = try? JSONEncoder().encode(saved) {
-                    UserDefaults.standard.set(data, forKey: positionKey)
+                if dragging, let dragPosition {
+                    savePosition(dragPosition)
                 } else if !dragging {
                     togglePreview()
                 }

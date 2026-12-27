@@ -52,6 +52,20 @@ final class AppModel: ObservableObject {
     @Published var notice: String?
     @Published var hud: HUDState?
     @Published var previewEdge: Edge?
+    private static let positionKey = "quickQueueHUDPosition"
+    @Published var queuePosition: QueuePanel.Position? = UserDefaults.standard.data(forKey: AppModel.positionKey)
+        .flatMap { try? JSONDecoder().decode(QueuePanel.Position.self, from: $0) } {
+        didSet {
+            let data = queuePosition.flatMap { try? JSONEncoder().encode($0) }
+            UserDefaults.standard.set(data, forKey: Self.positionKey)
+        }
+    }
+
+    func resetQueuePosition() {
+        queuePosition = nil
+        shell?.refreshHUD()
+    }
+
     @Published private(set) var deleted: (clip: Clip, index: Int)?
 
     weak var shell: AppDelegate?
@@ -399,8 +413,10 @@ final class AppModel: ObservableObject {
     }
 
     func moveQuick(_ offsets: IndexSet, to destination: Int) {
-        guard collecting else { return }
+        guard collecting, let count = quick?.steps.count, !offsets.isEmpty,
+              offsets.allSatisfy({ $0 < count }), (0...count).contains(destination) else { return }
         quick?.steps.move(fromOffsets: offsets, toOffset: destination)
+        quick?.deadline = Date().addingTimeInterval(300)
     }
 
     func saveQuick() {
