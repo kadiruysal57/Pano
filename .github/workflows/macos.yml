@@ -24,7 +24,9 @@ jobs:
           bash kur.sh --build "$image"
           app="$image/Pano.app"
           version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-          lipo "$app/Contents/MacOS/Pano" -verify_arch arm64 x86_64
+          for arch in arm64 x86_64; do
+            lipo -verify_arch "$arch" "$app/Contents/MacOS/Pano"
+          done
           codesign --verify --deep --strict "$app"
           ln -s /Applications "$image/Applications"
           dmg="build/Pano-$version.dmg"
