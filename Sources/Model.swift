@@ -18,7 +18,7 @@ enum Theme: String, CaseIterable {
 
 struct QuickSession {
     var changeCount: Int
-    let automatic: Bool
+    var automatic = false
     var steps: [Step] = []
     var pasted = 0
     var deadline = Date().addingTimeInterval(300)
@@ -57,7 +57,6 @@ final class AppModel: ObservableObject {
 
     private var queue: CopyQueue?
     private var canSave = true
-    private var clipboardAtOpen: String?
     private let watcher = PasteWatcher()
     private var settleTask: Task<Void, Never>?
     private var navigationOrigin: UUID?
@@ -184,7 +183,6 @@ final class AppModel: ObservableObject {
     func show() {
         guard !visible else { return }
         captureQuick()
-        clipboardAtOpen = quick == nil ? Clipboard.text : nil
         query = ""
         confirmDelete = false
         copiedID = nil
@@ -298,6 +296,7 @@ final class AppModel: ObservableObject {
     @Published var quickTab = false
     @Published private(set) var quick: QuickSession?
     private let quickTap = QuickTap()
+    private var requestedQuickAccess = false
     private var quickTask: Task<Void, Never>?
 
     var collecting: Bool { quick?.pasted == 0 }
@@ -324,17 +323,16 @@ final class AppModel: ObservableObject {
         guard quick == nil else { return }
         endQueue()
         selectQuick(true)
-        clipboardAtOpen = nil
-        let automatic = quickTap.start { [weak self] escape in
-            guard let self, !self.visible, self.quick != nil else { return false }
-            if escape { self.cancelQueue(); return true }
-            self.quickPaste()
-            return false
-        }
-        quick = QuickSession(changeCount: Clipboard.changeCount, automatic: automatic)
+        quick = QuickSession(changeCount: Clipboard.changeCount)
         hide()
+        if !PasteWatcher.trusted && !requestedQuickAccess {
+            requestedQuickAccess = true
+            PasteWatcher.requestAccess()
+        }
+        refreshQuickTap()
         updateQuickHUD()
         quickTask = Task { @MainActor [weak self] in
+            var nextCheck = Date().addingTimeInterval(0.6)
             while !Task.isCancelled {
                 await AppModel.wait(0.06)
                 guard !Task.isCancelled, let self, let session = self.quick else { return }
@@ -343,7 +341,29 @@ final class AppModel: ObservableObject {
                     return
                 }
                 self.captureQuick()
+                if Date() >= nextCheck {
+                    self.refreshQuickTap()
+                    nextCheck = Date().addingTimeInterval(0.6)
+                }
             }
+        }
+    }
+
+    private func refreshQuickTap() {
+        guard let session = quick else { return }
+        let trusted = PasteWatcher.trusted
+        if trusted && session.automatic && quickTap.isRunning { return }
+        if !trusted && !session.automatic { return }
+        quickTap.stop()
+        let automatic = trusted && quickTap.start { [weak self] escape in
+            guard let self, !self.visible, self.quick != nil else { return false }
+            if escape { self.cancelQueue(); return true }
+            self.quickPaste()
+            return false
+        }
+        if automatic != session.automatic {
+            quick?.automatic = automatic
+            updateQuickHUD()
         }
     }
 
@@ -419,13 +439,14 @@ final class AppModel: ObservableObject {
         guard let session = quick else { return }
         let n = session.steps.count
         let hint: String
-        if session.pasted > 0 {
-            hint = ui("Hızlı Sıra · \(n) kaldı", "Quick Queue · \(n) left")
-        } else if session.automatic {
-            hint = ui("Toplanıyor · \(n) öğe · ⌘V", "Collecting · \(n) \(n == 1 ? "item" : "items") · ⌘V")
+        if !session.automatic {
+            hint = PasteWatcher.trusted
+                ? ui("\(n) öğe · ⌘V yeniden bağlanıyor", "\(n) items · Reconnecting ⌘V")
+                : ui("\(n) öğe · ⌘V için Erişilebilirlik izni ver", "\(n) items · Allow Accessibility for ⌘V")
+        } else if session.pasted > 0 {
+            hint = ui("Hızlı Sıra · \(n) kaldı · ⌘V", "Quick Queue · \(n) left · ⌘V")
         } else {
-            let key = HotKeySlot.quick.saved.label
-            hint = ui("\(n) öğe · Başlatmak için \(key)", "\(n) items · Open \(key) to start")
+            hint = ui("Toplanıyor · \(n) öğe · ⌘V", "Collecting · \(n) \(n == 1 ? "item" : "items") · ⌘V")
         }
         setHUD(HUDState(index: 0, count: 0, hint: hint))
     }
@@ -618,8 +639,11 @@ final class AppModel: ObservableObject {
         editingSearch = false
         confirmDelete = false
         var clip = Clip()
-        if fromClipboard, let text = clipboardAtOpen, !text.isEmpty {
+        if fromClipboard, let text = Clipboard.text, !text.isEmpty {
             clip.steps = Parser.smart(text)
+            if Clipboard.concealed {
+                for i in clip.steps.indices { clip.steps[i].secret = true }
+            }
         }
         draft = clip
     }
@@ -794,8 +818,7 @@ final class AppModel: ObservableObject {
             if code == 36 || code == 76 {
                 if !event.isARepeat {
                     if quick == nil { beginQuick() }
-                    else if quick?.automatic == true { hide() }
-                    else { prepareQuick() }
+                    else { hide() }
                 }
                 return true
             }

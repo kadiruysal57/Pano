@@ -6,7 +6,7 @@ import ServiceManagement
 final class Maintenance: ObservableObject {
     static let shared = Maintenance()
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
-    private let sparkle = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    private var sparkle: SPUStandardUpdaterController?
     private var schedule: Task<Void, Never>?
     @Published var automatic = UserDefaults.standard.object(forKey: "checkGitHub") as? Bool ?? true {
         didSet {
@@ -60,13 +60,16 @@ final class Maintenance: ObservableObject {
     func install(_ model: AppModel) {
         guard available != nil, model.draft == nil else { return }
         model.hide()
-        sparkle.checkForUpdates(nil)
+        if sparkle == nil {
+            sparkle = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        }
+        sparkle?.checkForUpdates(nil)
     }
 
     func uninstall(_ model: AppModel) {
         let app = Bundle.main.bundleURL
         let ui = model.ui
-        guard model.draft == nil, Installation.removable(app), !sparkle.updater.sessionInProgress,
+        guard model.draft == nil, Installation.removable(app), sparkle?.updater.sessionInProgress != true,
               Bundle.main.bundleIdentifier == "com.pano.app" else {
             removalError = ui("Taslağını kaydet ve güncellemenin bitmesini bekle.", "Save your draft and wait for the update to finish.")
             return

@@ -120,6 +120,21 @@ struct Interactions {
         model.cancelQueue()
         await checkAutomaticQueue()
         await checkStepIndicator()
+        let startup = AppModel()
+        let reads = Clipboard.reads
+        startup.load()
+        startup.show()
+        startup.openSettings()
+        startup.hide()
+        startup.show()
+        check(Clipboard.reads == reads, "Açılış ve ayarlar panoyu okumamalı")
+        _ = Clipboard.write(Step(value: "yeni içerik"))
+        Clipboard.concealed = true
+        startup.newClip(fromClipboard: true)
+        check(Clipboard.reads == reads + 1 && startup.draft?.steps.first?.value == "yeni içerik"
+              && startup.draft?.steps.first?.secret == true, "Panodan ekle güncel metni bir kez okumalı ve gizliliği korumalı")
+        Clipboard.concealed = false
+        startup.hide()
         await checkQuick()
         print("Pano etkileşim testleri geçti.")
     }

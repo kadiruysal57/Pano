@@ -10,7 +10,12 @@ enum Vault {
 
 enum Clipboard {
     static var concealed = false
-    static var text: String?
+    static var reads = 0
+    private static var contents: String?
+    static var text: String? {
+        get { reads += 1; return contents }
+        set { contents = newValue }
+    }
     static var changeCount = 0
     static func write(_ step: Step) -> Int {
         text = step.value
@@ -38,6 +43,8 @@ struct HotKeyCenter {
 @MainActor
 final class PasteWatcher {
     static var trusted = false
+    static var requests = 0
+    static func requestAccess() { requests += 1 }
     private static weak var active: PasteWatcher?
     private var callback: (@MainActor () -> Void)?
     var isRunning: Bool { callback != nil }
@@ -67,6 +74,7 @@ final class AppDelegate {
 @MainActor
 final class QuickTap {
     private static var handler: ((Bool) -> Bool)?
+    var isRunning: Bool { Self.handler != nil }
     static func press(escape: Bool = false) -> Bool { handler?(escape) ?? false }
     func start(_ action: @escaping (Bool) -> Bool) -> Bool {
         guard PasteWatcher.trusted else { return false }

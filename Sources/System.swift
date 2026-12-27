@@ -276,6 +276,11 @@ final class PasteWatcher {
 
     static var trusted: Bool { AXIsProcessTrusted() }
 
+    static func requestAccess() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
     static func openAccessibilitySettings() -> Bool {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return false }
         return NSWorkspace.shared.open(url)
@@ -297,12 +302,31 @@ final class PasteWatcher {
     }
 }
 
+enum QuickKey {
+    case paste, escape
+
+    static func match(_ event: CGEvent) -> QuickKey? {
+        guard event.type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) == 0 else { return nil }
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        let flags = event.flags.intersection([.maskCommand, .maskShift, .maskAlternate, .maskControl])
+        if flags.isEmpty && code == kVK_Escape { return .escape }
+        guard flags == .maskCommand || flags == [.maskCommand, .maskShift] else { return nil }
+        // Session taps can deliver key codes before AppKit resolves the character.
+        let character = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased() ?? ""
+        return character == "v" || (character.isEmpty && code == kVK_ANSI_V) ? .paste : nil
+    }
+}
+
 // Unlike the card monitor, prepare the clipboard before the target receives ⌘V.
 // The tap runs synchronously on the main run loop only during a Quick Queue.
 @MainActor
 final class QuickTap {
     private var port: CFMachPort?
     private var handler: ((Bool) -> Bool)?
+    var isRunning: Bool {
+        guard let port, CFMachPortIsValid(port) else { return false }
+        return CGEvent.tapIsEnabled(tap: port)
+    }
 
     func start(_ action: @escaping (Bool) -> Bool) -> Bool {
         stop()
@@ -318,12 +342,8 @@ final class QuickTap {
                             if let port = owner.port { CGEvent.tapEnable(tap: port, enable: true) }
                             return pass
                         }
-                        guard let key = NSEvent(cgEvent: event), !key.isARepeat else { return pass }
-                        let flags = key.modifierFlags.intersection([.command, .option, .control, .shift])
-                        let escape = key.keyCode == 53 && flags.isEmpty
-                        guard escape || ((flags == .command || flags == [.command, .shift])
-                            && key.charactersIgnoringModifiers?.lowercased() == "v") else { return pass }
-                        return owner.handler?(escape) == true ? nil : pass
+                        guard let key = QuickKey.match(event) else { return pass }
+                        return owner.handler?(key == .escape) == true ? nil : pass
                     }
                 }, userInfo: Unmanaged.passUnretained(self).toOpaque()),
               let source = CFMachPortCreateRunLoopSource(nil, tap, 0) else { return false }
@@ -331,6 +351,7 @@ final class QuickTap {
         port = tap
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
+        guard isRunning else { stop(); return false }
         return true
     }
 

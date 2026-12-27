@@ -69,8 +69,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Pano</string>
   <key>CFBundleIconFile</key><string>Pano.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.2.0</string>
-  <key>CFBundleVersion</key><string>7</string>
+  <key>CFBundleShortVersionString</key><string>1.2.1</string>
+  <key>CFBundleVersion</key><string>8</string>
   <key>SUFeedURL</key><string>https://github.com/kadiruysal57/Pano/releases/latest/download/appcast.xml</string>
   <key>SUPublicEDKey</key><string>5w79lJowWMC3wvV0jPG7bL3wDKds0ZG+fs+svAnF3JQ=</string>
   <key>SURequireSignedFeed</key><true/>
@@ -84,7 +84,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - "$APP"
+# Dağıtımda aynı Developer ID Application kimliğini kullanarak sürümler arası kimliği koru.
+codesign --force --sign "${PANO_SIGN_IDENTITY:--}" "$APP"
 
 codesign --verify --strict "$APP"
 if [ "${1:-}" = "--build" ]; then

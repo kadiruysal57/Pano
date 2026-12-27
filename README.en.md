@@ -2,7 +2,7 @@
 
 # Pano
 
-[![Download for macOS](https://img.shields.io/badge/Download%20for%20macOS-v1.2.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.2.0/Pano-1.2.0.dmg)
+[![Download for macOS](https://img.shields.io/badge/Download%20for%20macOS-v1.2.1-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.2.1/Pano-1.2.1.dmg)
 
 [🇹🇷 Türkçe](README.md) · **English** · [Install](#install) · [Try a card](#try-a-card) · [Shortcuts](#shortcuts)
 
@@ -14,7 +14,7 @@
 
 ### Install without Terminal
 
-On macOS 13 or later (Intel or Apple Silicon), [download the DMG](https://github.com/kadiruysal57/Pano/releases/download/v1.2.0/Pano-1.2.0.dmg), open it and drag **Pano** to **Applications**. Launch Pano from Applications and press **⌥V** to get started.
+On macOS 13 or later (Intel or Apple Silicon), [download the DMG](https://github.com/kadiruysal57/Pano/releases/download/v1.2.1/Pano-1.2.1.dmg), open it and drag **Pano** to **Applications**. Launch Pano from Applications and press **⌥V** to get started.
 
 This build is ad hoc signed. It has no Developer ID signature or Apple notarization, so macOS may block the first launch. Review [Apple’s security guidance](https://support.apple.com/en-us/102445) before proceeding.
 
@@ -48,7 +48,7 @@ The [installer](kur.sh) compiles Swift locally, signs the app on your Mac and op
 
 1. Press **⌥⇧V** and copy text across apps with **⌘C**. A multiline selection counts as one item.
 2. Press **⌥⇧V** again to review, drag to reorder, remove items or choose **Save as card**. Use **Add from cards** to append a whole card or a single row. Browsing cards while collecting leaves the clipboard alone.
-3. Hide Pano and press **⌘V** in the destination app for each item. Without Accessibility access, use **⌥⇧V → Prepare queue** first and advance with **⌥B** after each paste.
+3. In the destination app, the first **⌘V** ends collection and pastes the first item. Each **⌘V** pastes the next item without reopening Pano. If macOS asks for Accessibility access, enable Pano. The active queue resumes automatically.
 
 While collecting, Pano monitors text changes on the system clipboard and skips items marked as concealed. The temporary list stays in memory. Cancel from the menu bar or press **Esc** in automatic mode. The queue ends after the last paste, if you copy something new while pasting, or after five minutes of inactivity. The last text remains on the system clipboard.
 

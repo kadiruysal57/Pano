@@ -58,20 +58,31 @@ struct QuickQueueView: View {
                     }
                 }
                 Divider()
-                Text(session.automatic
-                     ? ui("Pano’yu gizle ve hedef uygulamada ⌘V ile sırayla yapıştır.",
-                          "Hide Pano and press ⌘V in your destination app to paste in order.")
-                     : ui("Önce sırayı hazırla. Her ⌘V’den sonra \(HotKeySlot.next.saved.label) ile ilerle.",
-                          "Prepare the queue first. After each ⌘V, advance with \(HotKeySlot.next.saved.label)."))
-                    .foregroundColor(theme.dim)
+                if !session.automatic {
+                    Button {
+                        model.openSettings(.permissions)
+                    } label: {
+                        Label(ui("Otomatik geçiş kapalı · İzinleri kontrol et",
+                                 "Auto-advance off · Check permissions"), systemImage: "exclamationmark.circle")
+                    }.buttonStyle(.plain).foregroundColor(theme.warning)
+                }
+                if !session.automatic {
+                    Text(ui("İzin verildiğinde ⌘V otomatik çalışır. Elle ilerlemek için \(HotKeySlot.next.saved.label) kullanabilirsin.",
+                            "⌘V starts working when access is granted. Use \(HotKeySlot.next.saved.label) to advance manually."))
+                        .foregroundColor(theme.dim)
+                } else if model.collecting {
+                    Text(ui("İlk ⌘V ilk metni yapıştırır. Sonraki her ⌘V bir öğe ilerler.",
+                            "The first ⌘V pastes the first item. Each following ⌘V pastes the next."))
+                        .foregroundColor(theme.dim)
+                }
                 HStack {
-                    HUDButton(title: ui("Pano’yu gizle", "Hide Pano"), key: HotKeySlot.open.saved.label,
-                              icon: "eye.slash", primary: session.automatic) { model.hide() }
                     if !session.automatic {
-                        HUDButton(title: ui("Sırayı hazırla", "Prepare queue"), key: "↵",
-                                  icon: "play.fill", primary: true) { model.prepareQuick() }
+                        HUDButton(title: ui("Elle yapıştırmaya geç", "Switch to manual"), key: "",
+                                  icon: "hand.tap") { model.prepareQuick() }
                             .disabled(session.steps.isEmpty)
                     }
+                    HUDButton(title: ui("Pano’yu gizle", "Hide Pano"), key: HotKeySlot.open.saved.label,
+                              icon: "eye.slash", primary: true) { model.hide() }
                 }
             } else {
                 Image(systemName: "bolt.fill").font(.system(size: 36)).foregroundColor(theme.accent)
@@ -84,7 +95,7 @@ struct QuickQueueView: View {
                     Button(ui("Otomatik yapıştırma için Erişilebilirlik izni ver", "Enable Accessibility for automatic pasting")) {
                         model.openSettings(.permissions)
                     }.buttonStyle(.plain).foregroundColor(theme.accent)
-                    Text(ui("İzinsiz kullanımda bu ekrana dönüp sırayı hazırla.", "Without access, return here to prepare the queue."))
+                    Text(ui("İzin verdikten sonra ilk ⌘V ile doğrudan yapıştır.", "Once allowed, press ⌘V to paste the first item."))
                 }
                 HUDButton(title: ui("Toplamaya başla", "Start collecting"), key: HotKeySlot.quick.saved.label,
                           icon: "record.circle", primary: true) { model.beginQuick() }

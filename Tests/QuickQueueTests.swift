@@ -7,6 +7,24 @@ extension Interactions {
         let pair = Clip(title: "Login", steps: [Step(value: "user"), Step(value: "pwd", secret: true)])
         model.clips = [Clip(title: "A"), pair]
         PasteWatcher.trusted = true
+        let paste = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true)!
+        paste.flags = .maskCommand
+        check(QuickKey.match(paste) == .paste, "⌘V otomatik geçişi tetiklemeli")
+        paste.flags = [.maskAlternate, .maskShift]
+        check(QuickKey.match(paste) == nil, "⌥⇧V yapıştırma sayılmamalı")
+        let values = ["A", "B", "C", "D", "E"]
+        model.quickShortcut()
+        for item in values {
+            _ = Clipboard.write(Step(value: item))
+            if item != values.last { await AppModel.wait(0.14) }
+        }
+        for (index, item) in values.enumerated() {
+            check(!QuickTap.press() && Clipboard.text == item, "Doğrudan ⌘V ile sırayla yapıştır")
+            await AppModel.wait(0.12)
+            check(!model.collecting && !model.visible && (model.quick?.steps.count ?? 0) == 4 - index,
+                  "Pano kendi yazdığını toplamamalı ve her basışta tek öğe tüketmeli")
+        }
+        check(!model.queueActive, "Beşinci ⌘V sırayı kapatmalı")
         _ = Clipboard.write(Step(value: "old"))
         model.quickShortcut()
         check(model.collecting && model.quick?.steps.isEmpty == true, "Eski pano içeriği alınmamalı")
@@ -53,7 +71,24 @@ extension Interactions {
         PasteWatcher.trusted = false
         model.beginQuick()
         model.copyAndClose(pair)
+        check(model.quick?.automatic == false, "İzin yokken otomatik geçiş gösterilmemeli")
+        PasteWatcher.trusted = true
+        await AppModel.wait(0.85)
+        check(model.quick?.automatic == true && model.quick?.steps.count == 2, "Sonradan izin verilince sıra korunmalı")
+        _ = QuickTap.press()
+        check(Clipboard.text == "user", "İzin verildikten sonra ilk öğe")
+        PasteWatcher.trusted = false
+        await AppModel.wait(0.85)
+        check(model.quick?.automatic == false && model.quick?.steps.count == 1, "İzin kaybında kalan öğe korunmalı")
+        PasteWatcher.trusted = true
+        await AppModel.wait(0.85)
+        _ = QuickTap.press()
+        check(Clipboard.text == "pwd" && !model.queueActive, "İzin geri gelince kalan öğeden devam etmeli")
+        PasteWatcher.trusted = false
+        model.beginQuick()
+        model.copyAndClose(pair)
         model.quickShortcut()
+        check(PasteWatcher.requests == 1, "İzin penceresi her sırada tekrar açılmamalı")
         model.prepareQuick()
         check(Clipboard.text == "user" && model.quick == nil, "İzinsiz elle başlatma")
         model.advance()
