@@ -136,7 +136,45 @@ struct Interactions {
         Clipboard.concealed = false
         startup.hide()
         await checkQuick()
+        await checkNotices()
         print("Pano etkileşim testleri geçti.")
+    }
+
+    static func checkNotices() async {
+        let model = AppModel()
+        let shortcut = key(8, "c", cmd: true)
+        model.startRecording(.quick)
+        _ = model.handleKey(shortcut)
+        check(model.notice?.kind == .success, "Yeni kısayol başarı olarak gösterilmeli")
+        model.hide()
+        model.show()
+        check(model.notice == nil, "Kısayol bildirimi sonraki açılışa taşınmamalı")
+
+        model.startRecording(.quick)
+        _ = model.handleKey(shortcut)
+        let other = AppModel()
+        other.show()
+        other.notify(.success, "ok")
+        other.notify(.error, "save")
+        other.notify(.warning, "invalid shortcut")
+        other.notify(.error, "save")
+        other.notify(.error, "keychain")
+        other.hide()
+        other.show()
+        await AppModel.wait(3.2)
+        check(model.notice == nil, "Başarı bildirimi üç saniyede kapanmalı")
+        check(other.notice?.message == "save", "Kritik hata zaman aşımı ve yeniden açılışta korunmalı")
+        other.dismissNotice()
+        check(other.notice?.message == "keychain", "Hatalar tekrarlanmadan sırayla gösterilmeli")
+        other.dismissNotice()
+        check(other.notice == nil, "Kapatılan hatalar tekrar gösterilmemeli")
+
+        model.startRecording(.open)
+        _ = model.handleKey(shortcut)
+        check(model.notice?.kind == .warning, "Kısayol çakışması uyarı vermeli")
+        model.hide()
+        model.show()
+        check(model.notice == nil, "Geçici uyarı yeniden gösterilmemeli")
     }
 
     static func checkSettings() {

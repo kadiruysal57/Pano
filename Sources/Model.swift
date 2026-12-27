@@ -31,6 +31,13 @@ struct CopyQueue {
     var changeCount: Int
 }
 
+struct AppNotice: Identifiable {
+    enum Kind { case success, warning, error }
+    let id = UUID()
+    let kind: Kind
+    let message: String
+}
+
 struct HUDState: Equatable {
     var index: Int
     var count: Int
@@ -49,7 +56,9 @@ final class AppModel: ObservableObject {
     @Published var visible = false
     @Published var copiedID: UUID?
     @Published var recording: HotKeySlot?
-    @Published var notice: String?
+    @Published private var notices: [AppNotice] = []
+    private var noticeTask: Task<Void, Never>?
+    var notice: AppNotice? { notices.first }
     @Published var hud: HUDState?
     @Published var previewEdge: Edge?
     private static let positionKey = "quickQueueHUDPosition"
@@ -151,6 +160,36 @@ final class AppModel: ObservableObject {
 
     var queueActive: Bool { queue != nil || quick != nil }
 
+    // MARK: Bildirimler
+
+    func notify(_ kind: AppNotice.Kind, _ message: String) {
+        clearTemporaryNotices()
+        let item = AppNotice(kind: kind, message: message)
+        if kind == .error {
+            if !notices.contains(where: { $0.message == message }) { notices.append(item) }
+            return
+        }
+        // Do not cover a pending error with a shortcut confirmation.
+        guard notices.isEmpty else { return }
+        notices.append(item)
+        guard kind == .success else { return }
+        noticeTask = Task { @MainActor [weak self] in
+            await AppModel.wait(3)
+            guard !Task.isCancelled, let self, self.notice?.id == item.id else { return }
+            self.dismissNotice()
+        }
+    }
+
+    func dismissNotice() {
+        noticeTask?.cancel()
+        if !notices.isEmpty { notices.removeFirst() }
+    }
+
+    private func clearTemporaryNotices() {
+        noticeTask?.cancel()
+        notices.removeAll { $0.kind != .error }
+    }
+
     // MARK: Yükleme ve kayıt
 
     func load() {
@@ -166,16 +205,14 @@ final class AppModel: ObservableObject {
         case .failed(let reason):
             // Var olan kayıt okunamadıysa üstüne asla yazma.
             canSave = false
-            notice = ui("Anahtar Zinciri açılamadı, değişiklikler kaydedilmeyecek: \(reason)", "Cannot access Keychain. Changes will not be saved. \(reason)")
+            notify(.error, ui("Anahtar Zinciri açılamadı, değişiklikler kaydedilmeyecek: \(reason)", "Cannot access Keychain. Changes will not be saved. \(reason)"))
         }
     }
 
     private func persist() {
         guard canSave else { return }
         if let error = Vault.save(clips, ui) {
-            notice = ui("Kaydedilemedi: \(error)", "Could not save: \(error)")
-        } else {
-            notice = nil
+            notify(.error, ui("Kaydedilemedi: \(error)", "Could not save: \(error)"))
         }
     }
 
@@ -209,6 +246,7 @@ final class AppModel: ObservableObject {
 
     func hide() {
         guard visible else { return }
+        clearTemporaryNotices()
         stopNavigation()
         editingSearch = false
         clearUndo()
@@ -672,7 +710,10 @@ final class AppModel: ObservableObject {
         draft = focused
     }
 
-    func cancelEdit() { draft = nil }
+    func cancelEdit() {
+        draft = nil
+        clearTemporaryNotices()
+    }
 
     func saveDraft() {
         guard var clip = draft else { return }
@@ -685,7 +726,7 @@ final class AppModel: ObservableObject {
             return step.value.isEmpty ? nil : step
         }
         guard !clip.steps.isEmpty else {
-            notice = ui("En az bir adımın değeri dolu olmalı", "Enter a value for at least one step")
+            notify(.warning, ui("En az bir adımın değeri dolu olmalı", "Enter a value for at least one step"))
             return
         }
         clip.title = clip.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -703,6 +744,7 @@ final class AppModel: ObservableObject {
         }
         draft = nil
         copiedID = nil
+        clearTemporaryNotices()
         persist()
     }
 
@@ -934,9 +976,9 @@ final class AppModel: ObservableObject {
         }
         if !taken && HotKeyCenter.shared.register(slot, key) {
             slot.store(key)
-            notice = ui("Yeni kısayol: \(key.label)", "New shortcut: \(key.label)")
+            notify(.success, ui("Yeni kısayol: \(key.label)", "New shortcut: \(key.label)"))
         } else {
-            notice = ui("\(key.label) kullanılamıyor, eski kısayol geçerli", "\(key.label) is unavailable. Your old shortcut is still active.")
+            notify(.warning, ui("\(key.label) kullanılamıyor, eski kısayol geçerli", "\(key.label) is unavailable. Your old shortcut is still active."))
             if slot != .next || queue != nil { _ = HotKeyCenter.shared.register(slot, slot.saved) }
         }
         if slot == .next && queue == nil { HotKeyCenter.shared.unregister(.next) }

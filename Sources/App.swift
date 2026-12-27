@@ -112,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for slot in [HotKeySlot.open, .quick] {
             let key = slot.saved
             guard !HotKeyCenter.shared.register(slot, key) else { continue }
-            model.notice = ui("\(key.label) başka bir uygulamada. Menü çubuğundan kısayolu değiştir.", "\(key.label) is in use. Change the shortcut in the menu bar.")
+            model.notify(.warning, ui("\(key.label) başka bir uygulamada. Menü çubuğundan kısayolu değiştir.", "\(key.label) is in use. Change the shortcut in the menu bar."))
         }
         model.show()
     }
@@ -290,7 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try SMAppService.mainApp.register()
             }
         } catch {
-            model.notice = ui("Başlangıç ayarı değişmedi: \(error.localizedDescription)", "Could not change login setting: \(error.localizedDescription)")
+            model.notify(.error, ui("Başlangıç ayarı değişmedi: \(error.localizedDescription)", "Could not change login setting: \(error.localizedDescription)"))
             model.show()
         }
     }

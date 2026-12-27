@@ -13,15 +13,26 @@ struct RootView: View {
                 Color.clear.contentShape(Rectangle())
                     .onTapGesture { if model.draft == nil { model.hide() } }
 
-                Group {
-                    if model.recording != nil {
-                        RecordingView()
-                    } else if model.draft != nil {
-                        EditorView(model: model).padding(24)
-                    } else {
-                        DeckView(model: model)
+                VStack(alignment: .trailing, spacing: 0) {
+                    ZStack {
+                        if model.recording != nil {
+                            RecordingView()
+                        } else if model.draft != nil {
+                            EditorView(model: model).padding(24)
+                        } else {
+                            DeckView(model: model)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    if let notice = model.notice, !model.settingsOpen {
+                        NoticeBanner(notice: notice, dismiss: model.dismissNotice)
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 18)
+                            .transition(.opacity)
                     }
                 }
+                .animation(.easeOut(duration: 0.2), value: model.notice != nil)
                 .disabled(model.settingsOpen)
                 .allowsHitTesting(!model.settingsOpen)
                 .accessibilityHidden(model.settingsOpen)
@@ -34,26 +45,6 @@ struct RootView: View {
                             .padding(.top, proxy.size.height < 690 ? 74 : 100)
                     }
                 }
-
-                if let notice = model.notice, !model.settingsOpen {
-                    VStack {
-                        Button { model.notice = nil } label: {
-                            HStack {
-                                Image(systemName: "exclamationmark.circle")
-                                Text(notice).lineLimit(3)
-                                Image(systemName: "xmark")
-                            }
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(theme.warning)
-                            .padding(.horizontal, 16).padding(.vertical, 10)
-                            .consolePanel(tint: theme.warning)
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.top, 36)
-                        Spacer()
-                    }
-                    .frame(maxWidth: 540)
-                }
             }
         }
         .ignoresSafeArea()
@@ -63,6 +54,47 @@ struct RootView: View {
         .environment(\.panoLanguage, model.ui)
         .environment(\.locale, Locale(identifier: model.ui.rawValue))
         .tint(theme.accent)
+    }
+}
+
+private struct NoticeBanner: View {
+    @Environment(\.panoTheme) private var theme
+    @Environment(\.panoLanguage) private var ui
+    let notice: AppNotice
+    let dismiss: () -> Void
+
+    private var style: (icon: String, color: Color) {
+        switch notice.kind {
+        case .success:
+            return ("checkmark.circle.fill", theme == .minimal
+                    ? Color(red: 0.06, green: 0.45, blue: 0.24)
+                    : Color(red: 0.4, green: 0.9, blue: 0.6))
+        case .warning: return ("exclamationmark.triangle.fill", theme.warning)
+        case .error: return ("xmark.octagon.fill", theme.danger)
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: style.icon)
+                .font(.system(size: 16))
+                .foregroundColor(style.color)
+            Text(notice.message)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundColor(theme.dim)
+            .accessibilityLabel(ui("Bildirimi kapat", "Dismiss notification"))
+        }
+        .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 7)
+        .consolePanel(tint: style.color)
+        .frame(maxWidth: 440, alignment: .trailing)
     }
 }
 
