@@ -8,7 +8,7 @@ struct RootView: View {
         ZStack {
             if model.visible {
                 ConsoleBackground(tint: model.confirmDelete ? theme.danger : theme.accent,
-                                  deckVisible: model.recording == nil && model.draft == nil,
+                                  deckVisible: model.recording == nil && model.draft == nil && !model.quickTab,
                                   transparency: model.backgroundTransparency)
                 Color.clear.contentShape(Rectangle())
                     .onTapGesture { if model.draft == nil { model.hide() } }
@@ -97,16 +97,22 @@ struct DeckView: View {
             let list = model.filtered
             VStack(spacing: small ? 8 : 18) {
                 header(width: proxy.size.width)
-                ZStack {
-                    if list.isEmpty {
-                        emptyState
-                    } else {
-                        CardDeck(model: model, clips: list)
+                if model.quickTab {
+                    QuickQueueView(model: model)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    SearchBar(model: model).frame(width: narrow ? 250 : 354)
+                    ZStack {
+                        if list.isEmpty {
+                            emptyState
+                        } else {
+                            CardDeck(model: model, clips: list)
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    navigation(count: list.count)
+                    footer(compact: narrow)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                navigation(count: list.count)
-                footer(compact: narrow)
             }
             .padding(.top, small ? 22 : 46)
             .padding(.bottom, small ? 16 : 32)
@@ -139,8 +145,20 @@ struct DeckView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            SearchBar(model: model)
-                .frame(width: compact ? 250 : 354)
+            HStack(spacing: 4) {
+                HUDButton(title: ui("Kartlar", "Cards"), key: "", icon: "square.stack", primary: !model.quickTab) {
+                    model.selectQuick(false)
+                }
+                .disabled(model.quick != nil && !model.collecting)
+                .help(ui("Kaydet ve tekrar kullan", "Save and reuse"))
+                HUDButton(title: ui("Hızlı Sıra", "Quick Queue"),
+                          key: model.quick.map { String($0.steps.count) } ?? (compact ? "" : HotKeySlot.quick.saved.label),
+                          icon: model.collecting ? "record.circle" : "bolt.fill", primary: model.quickTab) {
+                    model.selectQuick(true)
+                }
+                .help(ui("Geçici bir listeye kopyala", "Collect a temporary list"))
+            }
+            .padding(4).consolePanel()
 
             HStack(spacing: 12) {
                 if let version = maintenance.available {
@@ -197,8 +215,10 @@ struct DeckView: View {
                 HUDButton(title: ui("Yeni kart", "New card"), key: compact ? "" : "⌘N", icon: "plus", primary: model.clips.isEmpty) {
                     model.newClip(fromClipboard: false)
                 }
-                HUDButton(title: ui("Panodan ekle", "Add from clipboard"), key: compact ? "" : "⌘V", icon: "doc.on.clipboard") {
-                    model.newClip(fromClipboard: true)
+                if model.quick == nil {
+                    HUDButton(title: ui("Panodan ekle", "Add from clipboard"), key: compact ? "" : "⌘V", icon: "doc.on.clipboard") {
+                        model.newClip(fromClipboard: true)
+                    }
                 }
                 if model.focused != nil {
                     Rectangle().fill(theme.dim.opacity(0.23)).frame(width: 1, height: 24)
@@ -288,7 +308,7 @@ struct QueueHUD: View {
     var body: some View {
         if let hud = model.hud {
             HStack(spacing: 8) {
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: model.collecting ? "record.circle" : "checkmark.circle.fill")
                     .foregroundColor(theme.accent)
                     .accessibilityHidden(true)
                 Text(hud.hint)

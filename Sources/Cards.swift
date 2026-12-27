@@ -83,7 +83,7 @@ private struct CardView: View {
                 ForEach(Array(clip.steps[first..<min(first + rows, clip.steps.count)].enumerated()),
                         id: \.element.id) { offset, step in
                     let index = first + offset
-                    StepRow(step: step, number: index + 1, tint: tint, enabled: focused && !deleting,
+                    StepRow(adding: model.collecting, step: step, number: index + 1, tint: tint, enabled: focused && !deleting,
                             startQueue: index == 0 && clip.steps.count > 1 ? { model.tapCard(clip) } : nil,
                             copyOnly: { model.copyOnly(step, of: clip) })
                 }
@@ -184,11 +184,11 @@ private struct CardView: View {
 
     private var action: some View {
         let many = clip.steps.count > 1
-        let title = deleting ? ui("Kartı sil", "Delete card") : copied ? (many ? ui("İlk adım kopyalandı", "First step copied") : ui("Kopyalandı", "Copied"))
+        let title = deleting ? ui("Kartı sil", "Delete card") : model.collecting ? ui("Sıraya ekle", "Add to queue") : copied ? (many ? ui("İlk adım kopyalandı", "First step copied") : ui("Kopyalandı", "Copied"))
             : (many ? ui("Sırayla kopyala", "Copy in sequence") : ui("Kopyala", "Copy"))
         return Button { model.tapCard(clip) } label: {
             HStack(spacing: 9) {
-                Image(systemName: deleting ? "trash" : copied ? "checkmark.circle.fill" : "doc.on.doc")
+                Image(systemName: deleting ? "trash" : model.collecting ? "plus" : copied ? "checkmark.circle.fill" : "doc.on.doc")
                 Text(title)
                 KeyCap(key: "↵")
             }
@@ -212,6 +212,7 @@ private struct CardView: View {
 private struct StepRow: View {
     @Environment(\.panoLanguage) private var ui
     @Environment(\.panoTheme) private var theme
+    let adding: Bool
     let step: Step
     let number: Int
     let tint: Color
@@ -226,9 +227,9 @@ private struct StepRow: View {
     }
 
     var body: some View {
-        let hint = startQueue == nil ? ui("Yalnızca bu adımı kopyala", "Copy only this step") : ui("İlk adımdan başlayarak sırayla kopyala", "Copy in sequence from the first step")
+        let hint = adding ? ui("Bu adımı sıraya ekle", "Add this step to the queue") : startQueue == nil ? ui("Yalnızca bu adımı kopyala", "Copy only this step") : ui("İlk adımdan başlayarak sırayla kopyala", "Copy in sequence from the first step")
         HStack(spacing: 0) {
-            Button(action: startQueue ?? copyOnly) {
+            Button(action: adding ? copyOnly : (startQueue ?? copyOnly)) {
                 value
                     .padding(.leading, theme == .minimal ? 6 : 15)
                     .frame(height: 59)
@@ -241,15 +242,15 @@ private struct StepRow: View {
                 Button(action: copyOnly) {
                     HStack(spacing: 8) {
                         if hovering && number <= 9 { KeyCap(key: "⌘\(number)").foregroundColor(tint) }
-                        Image(systemName: "doc.on.doc")
+                        Image(systemName: adding ? "plus" : "doc.on.doc")
                             .foregroundColor(hovering ? tint : theme.dim)
                     }
                     .padding(.horizontal, 15)
                     .frame(height: 59)
                     .contentShape(Rectangle())
                 }
-                .help(ui("Yalnızca bu adımı kopyala", "Copy only this step"))
-                .accessibilityLabel(ui("Yalnızca \(number). adımı kopyala", "Copy only step \(number)"))
+                .help(adding ? hint : ui("Yalnızca bu adımı kopyala", "Copy only this step"))
+                .accessibilityLabel(adding ? hint : ui("Yalnızca \(number). adımı kopyala", "Copy only step \(number)"))
             }
         }
         .buttonStyle(.plain)
@@ -296,7 +297,7 @@ private struct StepRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
-            if enabled && hovering && startQueue != nil {
+            if !adding && enabled && hovering && startQueue != nil {
                 Image(systemName: "arrow.down").foregroundColor(tint)
             }
         }

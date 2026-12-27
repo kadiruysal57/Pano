@@ -37,7 +37,7 @@ final class OverlayPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         if let model = model {
-            if event.type == .scrollWheel, model.draft == nil, model.recording == nil {
+            if event.type == .scrollWheel, !model.quickTab, model.draft == nil, model.recording == nil {
                 model.scroll(event)
                 return
             }
@@ -103,10 +103,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Maintenance.shared.start()
 
         HotKeyCenter.shared.onFire = { [weak self] slot in
-            if slot == .open { self?.model.toggle() } else { self?.model.advance() }
+            switch slot {
+            case .open: self?.model.toggle()
+            case .quick: self?.model.quickShortcut()
+            case .next: self?.model.advance()
+            }
         }
-        let key = HotKeySlot.open.saved
-        if !HotKeyCenter.shared.register(.open, key) {
+        for slot in [HotKeySlot.open, .quick] {
+            let key = slot.saved
+            guard !HotKeyCenter.shared.register(slot, key) else { continue }
             model.notice = ui("\(key.label) başka bir uygulamada. Menü çubuğundan kısayolu değiştir.", "\(key.label) is in use. Change the shortcut in the menu bar.")
         }
         model.show()
@@ -232,6 +237,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         add(menu, ui("Aç  (\(HotKeySlot.open.saved.label))", "Open  (\(HotKeySlot.open.saved.label))"), #selector(openDeck))
+        add(menu, ui("Hızlı Sıra", "Quick Queue") + "  (" + HotKeySlot.quick.saved.label + ")", #selector(quick))
         if model.queueActive { add(menu, ui("Kopyalama sırasını iptal et", "Cancel copy sequence"), #selector(cancelQueue)) }
         menu.addItem(.separator())
         add(menu, ui("Ayarlar…", "Settings…"), #selector(openSettings))
@@ -239,6 +245,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(menu, ui("İzinler…", "Permissions…"), #selector(openPermissions))
         menu.addItem(.separator())
         add(menu, ui("Açma kısayolunu değiştir…", "Change open shortcut…"), #selector(recordOpen))
+        add(menu, ui("Hızlı Sıra kısayolunu değiştir…", "Change Quick Queue shortcut…") + "  (" + HotKeySlot.quick.saved.label + ")", #selector(recordQuick))
         add(menu, ui("Sıradaki kısayolunu değiştir…  (\(HotKeySlot.next.saved.label))", "Change next step shortcut…  (\(HotKeySlot.next.saved.label))"), #selector(recordNext))
         menu.addItem(.separator())
         let updates = Maintenance.shared.available.map { ui("Pano \($0) hazır…", "Pano \($0) available…") }
@@ -255,6 +262,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openDeck() { model.show() }
     @objc private func openSettings() { model.openSettings() }
+    @objc private func quick() { model.quickShortcut() }
+    @objc private func recordQuick() { model.startRecording(.quick) }
     @objc private func cancelQueue() { model.cancelQueue() }
     @objc private func openPermissions() { model.openSettings(.permissions) }
     @objc private func recordOpen() { model.startRecording(.open) }

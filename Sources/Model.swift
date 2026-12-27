@@ -16,6 +16,14 @@ enum Theme: String, CaseIterable {
     }
 }
 
+struct QuickSession {
+    var changeCount: Int
+    let automatic: Bool
+    var steps: [Step] = []
+    var pasted = 0
+    var deadline = Date().addingTimeInterval(300)
+}
+
 struct CopyQueue {
     let id = UUID()
     var steps: [Step]
@@ -67,6 +75,7 @@ final class AppModel: ObservableObject {
         didSet {
             UserDefaults.standard.set(language.rawValue, forKey: "language")
             if let queue { showStep(queue) }
+            if quick != nil { updateQuickHUD() }
         }
     }
 
@@ -94,7 +103,7 @@ final class AppModel: ObservableObject {
     @Published var showStepIndicator = UserDefaults.standard.object(forKey: "showStepIndicator") as? Bool ?? true {
         didSet {
             UserDefaults.standard.set(showStepIndicator, forKey: "showStepIndicator")
-            if !showStepIndicator { setHUD(nil) }
+            if !showStepIndicator && quick == nil { setHUD(nil) }
         }
     }
 
@@ -126,7 +135,7 @@ final class AppModel: ObservableObject {
         return list.indices.contains(focusIndex) ? list[focusIndex] : nil
     }
 
-    var queueActive: Bool { queue != nil }
+    var queueActive: Bool { queue != nil || quick != nil }
 
     // MARK: Yükleme ve kayıt
 
@@ -174,7 +183,8 @@ final class AppModel: ObservableObject {
 
     func show() {
         guard !visible else { return }
-        clipboardAtOpen = Clipboard.text
+        captureQuick()
+        clipboardAtOpen = quick == nil ? Clipboard.text : nil
         query = ""
         confirmDelete = false
         copiedID = nil
@@ -276,22 +286,172 @@ final class AppModel: ObservableObject {
             await AppModel.wait(0.22)
             guard !Task.isCancelled else { return }
             defer { self.navigationOrigin = nil }
-            guard let origin = self.navigationOrigin, self.visible, self.autoCopy,
+            guard self.quick == nil, !self.quickTab, let origin = self.navigationOrigin, self.visible, self.autoCopy,
                   !self.confirmDelete, self.draft == nil, self.recording == nil,
                   let clip = self.focused, clip.id != origin else { return }
             self.copy(clip)
         }
     }
 
+    // MARK: Hızlı Sıra
+
+    @Published var quickTab = false
+    @Published private(set) var quick: QuickSession?
+    private let quickTap = QuickTap()
+    private var quickTask: Task<Void, Never>?
+
+    var collecting: Bool { quick?.pasted == 0 }
+
+    func selectQuick(_ selected: Bool) {
+        stopNavigation()
+        editingSearch = false
+        confirmDelete = false
+        copiedID = nil
+        quickTab = selected
+    }
+
+    func quickShortcut() {
+        guard draft == nil, recording == nil else { show(); return }
+        if quick != nil {
+            selectQuick(true)
+            show()
+        } else {
+            beginQuick()
+        }
+    }
+
+    func beginQuick() {
+        guard quick == nil else { return }
+        endQueue()
+        selectQuick(true)
+        clipboardAtOpen = nil
+        let automatic = quickTap.start { [weak self] escape in
+            guard let self, !self.visible, self.quick != nil else { return false }
+            if escape { self.cancelQueue(); return true }
+            self.quickPaste()
+            return false
+        }
+        quick = QuickSession(changeCount: Clipboard.changeCount, automatic: automatic)
+        hide()
+        updateQuickHUD()
+        quickTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                await AppModel.wait(0.06)
+                guard !Task.isCancelled, let self, let session = self.quick else { return }
+                if Date() >= session.deadline {
+                    self.cancelQueue()
+                    return
+                }
+                self.captureQuick()
+            }
+        }
+    }
+
+    func captureQuick() {
+        guard let session = quick else { return }
+        let count = Clipboard.changeCount
+        guard count != session.changeCount else { return }
+        guard collecting else { cancelQueue(); return }
+        // Skip concealed and non-text changes without reading the same data on every poll.
+        guard !Clipboard.concealed, let text = Clipboard.text, !text.isEmpty else {
+            quick?.changeCount = count
+            return
+        }
+        guard Clipboard.changeCount == count else { return }
+        quick?.changeCount = count
+        appendQuick([Step(value: text, secret: Parser.looksSecret(label: "", value: text))])
+    }
+
+    private func appendQuick(_ steps: [Step]) {
+        guard collecting else { return }
+        quick?.steps += steps.filter { !$0.value.isEmpty }.map {
+            Step(label: $0.label, value: $0.value, secret: $0.secret)
+        }
+        quick?.deadline = Date().addingTimeInterval(300)
+        updateQuickHUD()
+    }
+
+    func removeQuick(_ id: UUID) {
+        guard collecting else { return }
+        quick?.steps.removeAll { $0.id == id }
+        updateQuickHUD()
+    }
+
+    func moveQuick(_ offsets: IndexSet, to destination: Int) {
+        guard collecting else { return }
+        quick?.steps.move(fromOffsets: offsets, toOffset: destination)
+    }
+
+    func saveQuick() {
+        guard collecting, let steps = quick?.steps, !steps.isEmpty else { return }
+        draft = Clip(steps: steps)
+    }
+
+    // Manual preparation also supports context-menu paste and untrusted installations.
+    func prepareQuick() {
+        captureQuick()
+        guard let steps = quick?.steps, !steps.isEmpty else { return }
+        cancelQueue()
+        startQueue(CopyQueue(steps: steps, index: 0, changeCount: 0))
+        hide()
+    }
+
+    private func quickPaste() {
+        captureQuick()
+        guard var session = quick, let step = session.steps.first else { return }
+        session.changeCount = Clipboard.write(step)
+        scheduleExpiry(changeCount: session.changeCount, secret: step.secret)
+        session.steps.removeFirst()
+        session.pasted += 1
+        session.deadline = Date().addingTimeInterval(300)
+        if session.steps.isEmpty {
+            cancelQueue()
+            if showStepIndicator {
+                setHUD(HUDState(index: 0, count: 0, hint: ui("Sıra tamamlandı", "Queue complete")))
+            }
+        } else {
+            quick = session
+            updateQuickHUD()
+        }
+    }
+
+    private func updateQuickHUD() {
+        guard let session = quick else { return }
+        let n = session.steps.count
+        let hint: String
+        if session.pasted > 0 {
+            hint = ui("Hızlı Sıra · \(n) kaldı", "Quick Queue · \(n) left")
+        } else if session.automatic {
+            hint = ui("Toplanıyor · \(n) öğe · ⌘V", "Collecting · \(n) \(n == 1 ? "item" : "items") · ⌘V")
+        } else {
+            let key = HotKeySlot.quick.saved.label
+            hint = ui("\(n) öğe · Başlatmak için \(key)", "\(n) items · Open \(key) to start")
+        }
+        setHUD(HUDState(index: 0, count: 0, hint: hint))
+    }
+
     // MARK: Kopyalama ve sıra
 
     func copyAndClose(_ clip: Clip) {
-        copy(clip)
+        if collecting {
+            captureQuick()
+            appendQuick(clip.steps)
+        } else {
+            if quick != nil { cancelQueue() }
+            copy(clip)
+        }
         hide()
     }
 
     func copyOnly(_ step: Step, of clip: Clip) {
         guard !confirmDelete else { return }
+        if collecting {
+            captureQuick()
+            appendQuick([step])
+            hide()
+            return
+        }
+        if quick != nil { cancelQueue() }
         startQueue(CopyQueue(steps: [step], index: 0, changeCount: 0))
         hide()
     }
@@ -408,6 +568,12 @@ final class AppModel: ObservableObject {
     }
 
     func cancelQueue() {
+        if quick != nil {
+            quickTask?.cancel()
+            quickTap.stop()
+            quick = nil
+            if !visible { quickTab = false }
+        }
         endQueue()
         setHUD(nil)
     }
@@ -437,7 +603,7 @@ final class AppModel: ObservableObject {
         hudTask?.cancel()
         hud = state
         shell?.refreshHUD()
-        guard state != nil else { return }
+        guard state != nil, quick == nil else { return }
         hudTask = Task { @MainActor [weak self] in
             await AppModel.wait(3)
             guard let self = self, !Task.isCancelled else { return }
@@ -619,6 +785,22 @@ final class AppModel: ObservableObject {
             return false
         }
 
+        if quickTab {
+            if code == 53 {
+                if quick != nil { cancelQueue() }
+                hide()
+                return true
+            }
+            if code == 36 || code == 76 {
+                if !event.isARepeat {
+                    if quick == nil { beginQuick() }
+                    else if quick?.automatic == true { hide() }
+                    else { prepareQuick() }
+                }
+                return true
+            }
+            return false
+        }
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         if cmd && key == "f" {
             beginSearch()
@@ -657,7 +839,7 @@ final class AppModel: ObservableObject {
             switch key {
             case "z" where deleted != nil: undoDelete(); return true
             case "n": newClip(fromClipboard: false); return true
-            case "v": newClip(fromClipboard: true); return true
+            case "v" where quick == nil: newClip(fromClipboard: true); return true
             case "e": edit(); return true
             default: break
             }
@@ -707,14 +889,15 @@ final class AppModel: ObservableObject {
     private func record(_ event: NSEvent, _ slot: HotKeySlot) -> Bool {
         if event.keyCode == 53 { recording = nil; return true }
         guard let key = HotKey.from(event) else { return true }
-        let other: HotKeySlot = slot == .open ? .next : .open
-        let taken = key.keyCode == other.saved.keyCode && key.modifiers == other.saved.modifiers
+        let taken = HotKeySlot.allCases.contains {
+            $0 != slot && key.keyCode == $0.saved.keyCode && key.modifiers == $0.saved.modifiers
+        }
         if !taken && HotKeyCenter.shared.register(slot, key) {
             slot.store(key)
             notice = ui("Yeni kısayol: \(key.label)", "New shortcut: \(key.label)")
         } else {
             notice = ui("\(key.label) kullanılamıyor, eski kısayol geçerli", "\(key.label) is unavailable. Your old shortcut is still active.")
-            if slot == .open { _ = HotKeyCenter.shared.register(.open, slot.saved) }
+            if slot != .next || queue != nil { _ = HotKeyCenter.shared.register(slot, slot.saved) }
         }
         if slot == .next && queue == nil { HotKeyCenter.shared.unregister(.next) }
         recording = nil

@@ -75,6 +75,9 @@ enum Vault {
 @MainActor
 enum Clipboard {
     static var changeCount: Int { NSPasteboard.general.changeCount }
+    static var concealed: Bool {
+        NSPasteboard.general.types?.contains(.init("org.nspasteboard.ConcealedType")) == true
+    }
     static var text: String? { NSPasteboard.general.string(forType: .string) }
 
     static func write(_ step: Step) -> Int {
@@ -190,12 +193,19 @@ struct HotKey: Codable, Equatable {
     }
 }
 
-enum HotKeySlot: UInt32 {
+enum HotKeySlot: UInt32, CaseIterable {
     case open = 1
     case next = 2
+    case quick = 3
 
-    var defaultsKey: String { self == .open ? "hotkey.open" : "hotkey.next" }
-    var fallback: HotKey { self == .open ? HotKey.defaultOpen : HotKey.defaultNext }
+    var defaultsKey: String { "hotkey.\(self)" }
+    var fallback: HotKey {
+        switch self {
+        case .open: return .defaultOpen
+        case .next: return .defaultNext
+        case .quick: return HotKey(keyCode: 9, modifiers: UInt32(optionKey | shiftKey), label: "⌥⇧V")
+        }
+    }
 
     var saved: HotKey {
         guard let data = UserDefaults.standard.data(forKey: defaultsKey),
@@ -284,5 +294,53 @@ final class PasteWatcher {
     func stop() {
         if let monitor = monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+    }
+}
+
+// Unlike the card monitor, prepare the clipboard before the target receives ⌘V.
+// The tap runs synchronously on the main run loop only during a Quick Queue.
+@MainActor
+final class QuickTap {
+    private var port: CFMachPort?
+    private var handler: ((Bool) -> Bool)?
+
+    func start(_ action: @escaping (Bool) -> Bool) -> Bool {
+        stop()
+        guard PasteWatcher.trusted,
+              let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+                options: .defaultTap, eventsOfInterest: 1 << CGEventType.keyDown.rawValue,
+                callback: { _, type, event, context in
+                    let pass = Unmanaged.passUnretained(event)
+                    guard let context else { return pass }
+                    return MainActor.assumeIsolated {
+                        let owner = Unmanaged<QuickTap>.fromOpaque(context).takeUnretainedValue()
+                        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                            if let port = owner.port { CGEvent.tapEnable(tap: port, enable: true) }
+                            return pass
+                        }
+                        guard let key = NSEvent(cgEvent: event), !key.isARepeat else { return pass }
+                        let flags = key.modifierFlags.intersection([.command, .option, .control, .shift])
+                        let escape = key.keyCode == 53 && flags.isEmpty
+                        guard escape || ((flags == .command || flags == [.command, .shift])
+                            && key.charactersIgnoringModifiers?.lowercased() == "v") else { return pass }
+                        return owner.handler?(escape) == true ? nil : pass
+                    }
+                }, userInfo: Unmanaged.passUnretained(self).toOpaque()),
+              let source = CFMachPortCreateRunLoopSource(nil, tap, 0) else { return false }
+        handler = action
+        port = tap
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        return true
+    }
+
+    func stop() {
+        if let port { CFMachPortInvalidate(port) }
+        port = nil
+        handler = nil
+    }
+
+    deinit {
+        if let port { CFMachPortInvalidate(port) }
     }
 }

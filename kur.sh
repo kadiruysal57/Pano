@@ -69,8 +69,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Pano</string>
   <key>CFBundleIconFile</key><string>Pano.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.1.0</string>
-  <key>CFBundleVersion</key><string>6</string>
+  <key>CFBundleShortVersionString</key><string>1.2.0</string>
+  <key>CFBundleVersion</key><string>7</string>
   <key>SUFeedURL</key><string>https://github.com/kadiruysal57/Pano/releases/latest/download/appcast.xml</string>
   <key>SUPublicEDKey</key><string>5w79lJowWMC3wvV0jPG7bL3wDKds0ZG+fs+svAnF3JQ=</string>
   <key>SURequireSignedFeed</key><true/>

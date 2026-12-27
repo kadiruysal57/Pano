@@ -1,0 +1,62 @@
+import AppKit
+
+extension Interactions {
+    static func checkQuick() async {
+        let model = AppModel()
+        let saved = Vault.saved
+        let pair = Clip(title: "Login", steps: [Step(value: "user"), Step(value: "pwd", secret: true)])
+        model.clips = [Clip(title: "A"), pair]
+        PasteWatcher.trusted = true
+        _ = Clipboard.write(Step(value: "old"))
+        model.quickShortcut()
+        check(model.collecting && model.quick?.steps.isEmpty == true, "Eski pano içeriği alınmamalı")
+        _ = Clipboard.write(Step(value: "one\ntwo"))
+        await AppModel.wait(0.15)
+        check(model.quick?.steps.count == 1, "Çok satırlı tek öğe")
+        Clipboard.concealed = true
+        _ = Clipboard.write(Step(value: "skip"))
+        model.captureQuick()
+        Clipboard.concealed = false
+        _ = Clipboard.write(Step(value: "one\ntwo"))
+        model.quickShortcut()
+        check(model.quick?.steps.count == 2, "Aynı metin iki kez alınmalı, gizli pano atlanmalı")
+        model.selectQuick(false)
+        model.move(1)
+        await AppModel.wait(0.45)
+        check(Clipboard.text == "one\ntwo" && model.collecting, "Gezinme sırayı değiştirmemeli")
+        model.copyAndClose(pair)
+        model.copyOnly(pair.steps[1], of: pair)
+        model.quickShortcut()
+        check(Set(model.quick!.steps.map(\.id)).count == 5, "Kart ve tek adım benzersiz olmalı")
+        model.removeQuick(model.quick!.steps[1].id)
+        model.moveQuick(IndexSet(integer: 1), to: 0)
+        model.saveQuick()
+        check(model.draft?.steps.map(\.value) == ["user", "one\ntwo", "pwd", "pwd"]
+              && model.draft?.steps.last?.secret == true && Vault.saved == saved, "Taslak gizliliği korumalı")
+        model.cancelEdit()
+        _ = QuickTap.press()
+        check(model.collecting, "Pano açıkken yapıştırma sırayı tüketmemeli")
+        model.hide()
+        _ = Clipboard.write(Step(value: "last"))
+        for value in ["user", "one\ntwo", "pwd", "pwd", "last"] {
+            check(!QuickTap.press() && Clipboard.text == value, "⌘V hedefe iletilmeden doğru metin hazır olmalı")
+        }
+        check(!model.queueActive && !QuickTap.press(escape: true), "Son öğede izleme bitmeli")
+        model.beginQuick()
+        check(QuickTap.press(escape: true) && !model.queueActive, "Esc iptal etmeli")
+        model.beginQuick()
+        model.copyAndClose(pair)
+        _ = QuickTap.press()
+        _ = Clipboard.write(Step(value: "external"))
+        _ = QuickTap.press()
+        check(Clipboard.text == "external" && !model.queueActive, "Yeni kopyalamayı ezmemeli")
+        PasteWatcher.trusted = false
+        model.beginQuick()
+        model.copyAndClose(pair)
+        model.quickShortcut()
+        model.prepareQuick()
+        check(Clipboard.text == "user" && model.quick == nil, "İzinsiz elle başlatma")
+        model.advance()
+        check(Clipboard.text == "pwd" && !model.queueActive, "İzinsiz ilerleme")
+    }
+}

@@ -9,6 +9,7 @@ enum Vault {
 }
 
 enum Clipboard {
+    static var concealed = false
     static var text: String?
     static var changeCount = 0
     static func write(_ step: Step) -> Int {
@@ -61,4 +62,16 @@ final class AppDelegate {
     func presentOverlay() {}
     func dismissOverlay() {}
     func refreshHUD() {}
+}
+
+@MainActor
+final class QuickTap {
+    private static var handler: ((Bool) -> Bool)?
+    static func press(escape: Bool = false) -> Bool { handler?(escape) ?? false }
+    func start(_ action: @escaping (Bool) -> Bool) -> Bool {
+        guard PasteWatcher.trusted else { return false }
+        Self.handler = action
+        return true
+    }
+    func stop() { Self.handler = nil }
 }

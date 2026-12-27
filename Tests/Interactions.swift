@@ -120,6 +120,7 @@ struct Interactions {
         model.cancelQueue()
         await checkAutomaticQueue()
         await checkStepIndicator()
+        await checkQuick()
         print("Pano etkileşim testleri geçti.")
     }
 

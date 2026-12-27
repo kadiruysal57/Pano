@@ -2,7 +2,7 @@
 
 # Pano
 
-[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.1.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.1.0/Pano-1.1.0.dmg)
+[![macOS için indir](https://img.shields.io/badge/macOS%20%C4%B0%C3%87%C4%B0N%20%C4%B0ND%C4%B0R-v1.2.0-087f68?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/kadiruysal57/Pano/releases/download/v1.2.0/Pano-1.2.0.dmg)
 
 **Türkçe** · [English](README.en.md) · [Kurulum](#kurulum) · [İlk kartın](#ilk-kartın) · [Kısayollar](#kısayollar) · [Temalar](#temalar)
 
@@ -22,7 +22,7 @@
 
 ### Terminal kullanmadan
 
-macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.1.0/Pano-1.1.0.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
+macOS 13 ve üzerindeki Intel ve Apple Silicon Mac’lerde [DMG dosyasını indir](https://github.com/kadiruysal57/Pano/releases/download/v1.2.0/Pano-1.2.0.dmg), aç ve **Pano**’yu **Uygulamalar** klasörüne sürükle. Uygulamalar’dan Pano’yu aç ve **⌥V** ile ilk kartını oluştur.
 
 ### Homebrew
 
@@ -47,6 +47,16 @@ bash kur.sh
 Git kullanmadan kurmak için [ZIP dosyasını indir](https://github.com/kadiruysal57/Pano/archive/refs/heads/main.zip), arşivi aç ve çıkarılan klasörde Terminal’den `bash kur.sh` çalıştır.
 
 [Kurulum betiği](kur.sh) Pano’yu Mac’inde derleyip yerel olarak imzalar, `/Applications` veya `~/Applications` klasörüne kurar ve açar. Sonrasında **⌥V (Option + V)** ile her uygulamadan çağırabilirsin. Kısayol başka bir uygulamada kullanılıyorsa menü çubuğundaki Pano simgesinden değiştir.
+
+## Kartlar mı, Hızlı Sıra mı?
+
+**Kartlar** tekrar kullanacağın metinleri saklar. **Hızlı Sıra** tek seferlik bir liste oluşturur.
+
+1. **⌥⇧V** ile toplamaya başla. Farklı uygulamalardan **⌘C** ile metin kopyala. Çok satırlı bir kopya tek öğe sayılır.
+2. İstersen **⌥⇧V** ile listeyi aç. Öğeleri sürükleyerek sırala, sil veya **Kart olarak kaydet** ile düzenleyiciye aktar. **Karttan ekle** ile bir kartın tamamını veya tek bir satırı seç. Toplarken kartlara göz atmak panoyu değiştirmez.
+3. Pano’yu gizle. Hedef uygulamada her **⌘V** bir sonraki metni yapıştırır. Erişilebilirlik izni yoksa **⌥⇧V → Sırayı hazırla** ile başla ve her yapıştırmadan sonra **⌥B** ile ilerle.
+
+Toplama açıkken Pano sistem panosundaki metin değişikliklerini izler. Gizli olarak işaretlenmiş pano içeriklerini atlar. Geçici listeyi diske kaydetmez. Otomatik modda **Esc** ile veya menü çubuğundan iptal edebilirsin. Son yapıştırmada, yapıştırırken yeni bir şey kopyaladığında veya beş dakika işlem yapmadığında sıra kapanır. Son metin sistem panosunda kalır.
 
 ## İlk kartın
 
@@ -99,6 +109,7 @@ Sol üstteki **[Ayarlar](docs/ayarlar.png)** düğmesiyle veya **⌘,** ile dil,
 | İşlem | Varsayılan kısayol |
 | --- | --- |
 | Pano’yu aç veya kapat | ⌥V |
+| Hızlı Sıra’yı başlat veya listeyi göster | ⌥⇧V |
 | Kart veya adım ara | Yazmaya başla veya ⌘F |
 | Kartlar arasında gezin | Yön tuşları veya kaydırma |
 | Seçili karttan sırayı başlat | Return |
