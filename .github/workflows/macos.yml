@@ -1,0 +1,40 @@
+name: Build macOS DMG
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run interaction tests
+        run: bash Tests/check.sh
+      - name: Build and verify universal disk image
+        run: |
+          set -euo pipefail
+          image="$RUNNER_TEMP/image"
+          bash kur.sh --build "$image"
+          app="$image/Pano.app"
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          for arch in arm64 x86_64; do
+            lipo -verify_arch "$arch" "$app/Contents/MacOS/Pano"
+          done
+          codesign --verify --deep --strict "$app"
+          ln -s /Applications "$image/Applications"
+          dmg="build/Pano-$version.dmg"
+          hdiutil create -volname Pano -srcfolder "$image" -format UDZO "$dmg"
+          hdiutil verify "$dmg"
+          shasum -a 256 "$dmg"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Pano-macOS
+          path: build/Pano-*.dmg
+          if-no-files-found: error

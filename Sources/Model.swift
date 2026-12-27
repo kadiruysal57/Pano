@@ -51,6 +51,7 @@ final class AppModel: ObservableObject {
     @Published var recording: HotKeySlot?
     @Published var notice: String?
     @Published var hud: HUDState?
+    @Published var previewEdge: Edge?
     @Published private(set) var deleted: (clip: Clip, index: Int)?
 
     weak var shell: AppDelegate?

@@ -1,7 +1,31 @@
 import AppKit
+import SwiftUI
 
 extension Interactions {
+    static func checkQueuePanel() {
+        let area = CGRect(x: -1440, y: 40, width: 1440, height: 860)
+        let initial = QueuePanel.layout(in: area, position: nil, count: nil)
+        check(initial.header.maxX == area.maxX - 16 && initial.header.maxY == area.maxY - 12,
+              "İlk kullanımda gösterge sağ üstte açılmalı")
+        let expanded = QueuePanel.layout(in: area, position: nil, count: 0)
+        check(expanded.edge == .bottom && expanded.header == initial.header, "Liste başlığı kaydırmamalı")
+        let origin = CGPoint(x: -920, y: 54)
+        let position = QueuePanel.Position(display: 2, origin: origin, area: area)
+        let data = try! JSONEncoder().encode(position)
+        let saved = try! JSONDecoder().decode(QueuePanel.Position.self, from: data)
+        let long = QueuePanel.layout(in: area, position: saved, count: 100)
+        check(saved.display == 2 && long.header.origin == origin, "Konum ve ekran korunmalı")
+        check(long.edge == .top && area.contains(long.frame), "Alt kenarda liste yukarı açılmalı")
+        check(long.frame == QueuePanel.layout(in: area, position: saved, count: 6).frame,
+              "Altı öğeden sonra liste kaydırılmalı")
+        let smaller = CGRect(x: 0, y: 0, width: 800, height: 600)
+        let outside = QueuePanel.Position(display: 1, origin: CGPoint(x: 900, y: -100), area: area)
+        check(smaller.contains(QueuePanel.layout(in: smaller, position: outside, count: 3).frame),
+              "Ekran değiştiğinde gösterge görünür kalmalı")
+    }
+
     static func checkQuick() async {
+        checkQueuePanel()
         let model = AppModel()
         let saved = Vault.saved
         let pair = Clip(title: "Login", steps: [Step(value: "user"), Step(value: "pwd", secret: true)])

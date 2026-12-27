@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = AppModel()
     private var ui: AppLanguage { model.ui }
     private var overlay: OverlayPanel?
-    private var hudPanel: NSPanel?
+    private var hudPanel: QueuePanel?
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -144,8 +144,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func buildHUD() {
-        let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 246, height: 58),
+        let panel = QueuePanel(
+            contentRect: NSRect(origin: .zero, size: QueuePanel.headerSize),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -155,7 +155,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.ignoresMouseEvents = true
-        let host = NSHostingView(rootView: QueueHUD(model: model))
+        panel.togglePreview = { [weak self] in self?.togglePreview() }
+        panel.reposition = { [weak self] in self?.refreshHUD() }
+        let host = NSHostingView(rootView: QueueHUD(model: model, togglePreview: panel.togglePreview))
         host.sizingOptions = []
         panel.contentView = host
         hudPanel = panel
@@ -181,16 +183,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         overlay?.orderOut(nil)
     }
 
+    private func togglePreview() {
+        guard model.collecting else { return }
+        model.previewEdge = model.previewEdge == nil ? .bottom : nil
+        refreshHUD()
+    }
+
     func refreshHUD() {
         guard let panel = hudPanel else { return }
+        if !model.collecting || model.visible {
+            model.previewEdge = nil
+            panel.cancelDrag()
+        }
         guard model.hud != nil, !model.visible, let screen = activeScreen else {
             panel.orderOut(nil)
             return
         }
-        let area = screen.visibleFrame
-        let size = panel.frame.size
-        let origin = NSPoint(x: area.maxX - size.width - 16, y: area.maxY - size.height - 12)
-        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        panel.ignoresMouseEvents = !model.collecting
+        panel.place(model: model, fallback: screen)
         panel.orderFrontRegardless()
     }
 
